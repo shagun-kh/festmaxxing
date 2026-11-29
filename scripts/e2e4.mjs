@@ -4,9 +4,9 @@ const b = await chromium.launch(); const p = await b.newPage({ viewport: { width
 await p.goto(process.argv[2] || 'http://localhost:3000/?v=1'); await p.waitForSelector('.kpis');
 await p.fill('.cp-in textarea', 'Show me which campaign to cut'); await p.click('.cp-in button');
 await p.waitForSelector('tr.guide-hl', { timeout: 15000 }); await p.waitForTimeout(700);
-console.log('tab:', await p.textContent('.tab.on'), '| card lit:', await p.textContent('.card.guide-hl h3'), '| row lit:', (await p.textContent('tr.guide-hl')).slice(0, 40), '| pointer:', await p.evaluate(() => document.querySelector('.guide-ptr')?.classList.contains('on')));
+console.log('tab:', await p.textContent('.tab.on'), '| card lit:', await p.textContent('.card.guide-soft h3'), '| row lit:', (await p.textContent('tr.guide-hl')).slice(0, 40), '| pointer:', await p.evaluate(() => document.querySelector('.guide-ptr')?.classList.contains('on')));
 await p.screenshot({ path: '/tmp/shots/pointer.png' });
-await p.waitForTimeout(10000); console.log('cleared:', await p.locator('.guide-hl').count() === 0);
+await p.waitForTimeout(10000); console.log('cleared:', await p.locator('.guide-hl, .guide-soft, .guide-dot').count() === 0);
 // plan confirm tour
 await p.fill('.cp-in textarea', 'Here is my strategy: pause creators'); await p.click('.cp-in button'); await p.waitForSelector('.proposal.plan .btn.primary'); await p.click('.proposal.plan .btn.primary');
 await p.waitForSelector('tr.guide-hl', { timeout: 15000 }); console.log('tour 1:', await p.textContent('.tab.on'), (await p.textContent('tr.guide-hl')).slice(0, 30));

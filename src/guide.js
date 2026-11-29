@@ -1,6 +1,7 @@
 // On-screen pointer the copilot uses to show where something is: it moves to a tab, opens it,
 // scrolls to a card and a row inside it, and highlights them. It only reads and clicks the
 // navigation; it never saves anything.
+import { Chart as ChartJS } from 'chart.js';
 import { speak, hush } from './voice.js';
 
 const TAB_LABEL = { brief: 'Brief', overview: 'Overview', campaigns: 'Campaigns', diagnose: 'Diagnose', decide: 'Decide', manage: 'Manage', data: 'Data' };
@@ -24,7 +25,7 @@ async function moveTo(el, where = 'head') {
 }
 async function click() { const p = pointer(); p.classList.add('click'); await sleep(220); p.classList.remove('click'); }
 function light(el) { el.classList.add('guide-hl'); lit.push(el); }
-function clear() { for (const el of lit) el.classList.remove('guide-hl', 'guide-val'); lit = []; }
+function clear() { for (const el of lit) el.classList.remove('guide-hl', 'guide-val', 'guide-soft'); lit = []; for (const { dot, ch } of dots) { dot.remove(); try { ch.setActiveElements([]); ch.tooltip?.setActiveElements([], { x: 0, y: 0 }); ch.update('none'); } catch { /* chart gone */ } } dots = []; }
 const digits = (s) => String(s || '').replace(/[^0-9.%]/g, '');
 async function bringIntoView(el) { for (let d = el.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) d.open = true; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); await sleep(440); }
 
@@ -60,33 +61,95 @@ async function step(stop, id, after) {
   await stepCore(stop, id, arrive);
   if (id === run && talk) await talk;
 }
-const autoLine = ({ tab, section, row, value, selector }) => (selector || !tab ? '' : `${row ? `Here is ${row}` : `This is ${section || 'the page'}`}${row && section ? ` in ${section}` : ''} on the ${TAB_LABEL[tab] || tab} tab${value ? `: ${value}` : ''}.`);
+const autoLine = ({ tab, section, row, value, point, selector }) => (selector || !tab ? '' : `${row || point ? `Here is ${row || point}` : `This is ${section || 'the page'}`}${(row || point) && section ? ` in ${section}` : ''} on the ${TAB_LABEL[tab] || tab} tab${value ? `: ${value}` : ''}.`);
 // Speaks a few lines one after another with matching subtitles, with no cursor movement.
 export async function narrate(list) {
   const id = ++run; clearTimeout(hideTimer); clear();
   for (const line of list) { if (id !== run) return; await speak(line, { queue: true, onStart: () => { if (id === run) caption(line); } }); }
   if (id === run) hideTimer = setTimeout(() => { if (id === run) caption(''); }, 900);
 }
-async function stepCore({ tab, section, row, selector, value }, id, hook) {
+// --- Finding the exact thing an answer is about: a figure, a row, a point on a chart, or a filter to set first. ---
+const num = (v) => { const m = String(v ?? '').replace(/[,\s]/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : null; };
+const textOf = (el) => (el.tagName === 'INPUT' || el.tagName === 'SELECT' ? String(el.value) : el.textContent || '').trim();
+const unit = (t) => (/%/.test(t) ? '%' : /₹/.test(t) ? '₹' : '');
+// The element showing a figure: the same digits first; failing that the same number as the screen rounds it (₹55.71 is shown as ₹56).
+function figureIn(root, value, fuzzy = true) {
+  const want = digits(value).replace(/^\.+$/, ''); const n = num(value); if (!root) return null;
+  if (!want) { const w = norm(value); if (!w) return null; const tx = [...root.querySelectorAll('td, b, strong, em, span, .pill, .badge')].filter((el) => !el.closest('.guide-cap, .guide-ptr') && el.textContent.length <= 40 && norm(el.textContent).split(' ').join(' ').includes(w) && norm(el.textContent).length <= w.length + 6); return tx.sort((a, b) => a.textContent.length - b.textContent.length)[0] || null; } // a word such as a signal: Fix, Scale
+  const els = [...root.querySelectorAll('td, th, dd, b, strong, em, span, input, .tile-v, .tk-v, p, li, div')].filter((el) => { if (el.closest('.guide-cap, .guide-ptr, button, select')) return false; const t = textOf(el); return t && t.length <= 48 && (el.tagName === 'INPUT' || ![...el.children].some((c) => digits(c.textContent) === digits(t))); });
+  const short = (list) => list.sort((a, b) => textOf(a).length - textOf(b).length)[0] || null;
+  let hit = short(els.filter((el) => digits(textOf(el)) === want));
+  if (!hit && want.length >= 3) hit = short(els.filter((el) => digits(textOf(el)).includes(want)));
+  if (!hit && fuzzy && n != null) hit = short(els.filter((el) => { const t = textOf(el); if (t.length > 18 || unit(t) !== unit(String(value))) return false; const m = num(t); if (m == null || (m === 0) !== (n === 0)) return false; const dec = (t.replace(/,/g, '').match(/\.(\d+)/) || [0, ''])[1].length; const wd = (String(value).replace(/,/g, '').match(/\.(\d+)/) || [0, ''])[1].length; return Math.abs(m - n) <= 0.5 / 10 ** Math.min(dec, wd) + 1e-9 && Math.abs(m - n) <= Math.max(0.5, Math.abs(n) * 0.02); }));
+  return hit;
+}
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayKey = (v) => { const t = String(v || ''); let m = t.match(/(\d{4})-(\d{2})-(\d{2})/); if (m) return `${+m[3]} ${MON[+m[2] - 1]}`.toLowerCase(); m = t.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3})/); if (m) return `${+m[1]} ${m[2]}`.toLowerCase(); m = t.match(/\b([A-Za-z]{3})[a-z]*\s+(\d{1,2})\b/); return m ? `${+m[2]} ${m[1]}`.toLowerCase() : ''; };
+let dots = [];
+// A point on a chart inside the section: by its label on the axis (a date or a name), or by the value plotted. Shows the chart's own tooltip there and rings the point.
+function chartPoint(scope, { label, value }) {
+  for (const cv of scope ? scope.querySelectorAll('canvas') : []) {
+    const ch = ChartJS.getChart(cv); if (!ch) continue; const labels = (ch.data.labels || []).map((x) => String(x)); let idx = -1;
+    if (label) { const w = norm(label); const dk = dayKey(label); idx = labels.findIndex((l) => norm(l) === w); if (idx < 0 && dk) idx = labels.findIndex((l) => dayKey(l) === dk || norm(l) === dk); if (idx < 0 && w.length > 3) idx = labels.findIndex((l) => norm(l).includes(w) || (norm(l).length > 3 && w.includes(norm(l)))); }
+    if (idx < 0 && value != null && !label) { const n = num(value); if (n != null) for (const ds of ch.data.datasets) { const k = (ds.data || []).findIndex((d) => d != null && Math.abs(Number(d) - n) < 0.5 + 1e-9 && Number(d) !== 0); if (k >= 0) { idx = k; break; } } }
+    if (idx < 0) continue;
+    try {
+      const act = ch.data.datasets.map((_, d) => ({ datasetIndex: d, index: idx })).filter((a) => ch.isDatasetVisible(a.datasetIndex) && ch.getDatasetMeta(a.datasetIndex).data[a.index]);
+      if (!act.length) continue; const el = ch.getDatasetMeta(act[0].datasetIndex).data[act[0].index];
+      ch.setActiveElements(act); ch.tooltip?.setActiveElements(act, { x: el.x, y: el.y }); ch.update('none');
+      const host = cv.parentElement; if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+      const dot = document.createElement('i'); dot.className = 'guide-dot'; dot.style.left = `${cv.offsetLeft + el.x}px`; dot.style.top = `${cv.offsetTop + el.y}px`; host.appendChild(dot); dots.push({ dot, ch });
+      return { el: cv, x: el.x, y: el.y, label: labels[idx] };
+    } catch { /* a chart that cannot be driven is skipped */ }
+  }
+  return null;
+}
+async function moveToXY(cv, x, y) { const p = pointer(); const r = cv.getBoundingClientRect(); p.classList.add('on'); void p.offsetWidth; p.style.transform = `translate(${r.left + x}px, ${r.top + y}px)`; await sleep(520); }
+const ROWS = 'tbody tr, li, .pl-row, .tl-row, .funnel-row, .sharelist > div, .brief, .mt-node, .trk-i';
+const controlsIn = (scope) => [...scope.querySelectorAll('input:not([type=file]):not([disabled]), select, textarea')];
+const soften = (el) => { if (el && el.classList.contains('guide-hl') && el.matches('.card')) { el.classList.remove('guide-hl'); el.classList.add('guide-soft'); } };
+
+async function stepCore({ tab, section, row, selector, value, point, set }, id, hook) {
   let here = false; const arrive = async () => { if (here) return; here = true; if (hook) await hook(); };
+  const got = { tab: null, section: null, row: null, value: null, point: null, set: null }; try { (window.__gcLog = window.__gcLog || []).push({ ask: { tab, section, row, value, point, set }, got }); } catch { /* ignore */ }
   if (tab && TAB_LABEL[tab]) {
     const btn = [...document.querySelectorAll('.tab')].find((b) => b.textContent.trim().startsWith(TAB_LABEL[tab]));
     if (btn && !btn.classList.contains('on')) { if (hook && document.querySelector('.guide-cap.on')) caption(`Opening ${TAB_LABEL[tab]}…`); if (btn.getBoundingClientRect().left >= 0) { await moveTo(btn, 'center'); if (id !== run) return; await click(); } btn.click(); await sleep(380); }
   }
+  got.tab = [...document.querySelectorAll('.tab.on')].map((b) => b.textContent.trim())[0] || null;
   if (id !== run) return;
-  let scope = null;
-  if (section) { scope = best(sectionsOn(), section, titleOf); if (scope) { await bringIntoView(scope); if (id !== run) return; await moveTo(scope); await arrive(); if (id !== run) return; light(scope); } }
-  if (row) {
-    const rows = [...(scope || document.querySelector('.content') || document).querySelectorAll('tbody tr, .pl-row, .tl-row, .funnel-row, .sharelist > div, .brief')];
-    let hit = best(rows, row, (el) => el.textContent.slice(0, 400));
-    if (!hit && scope) hit = best([...document.querySelectorAll('.content tbody tr, .content .pl-row, .content .tl-row, .content .funnel-row')], row, (el) => el.textContent.slice(0, 400));
-    if (hit) { await bringIntoView(hit); if (id !== run) return; await moveTo(hit); await arrive(); if (id !== run) return; light(hit); scope = hit; }
+  let scope = null; let card = null;
+  if (section) { scope = best(sectionsOn(), section, titleOf); if (scope) { card = scope; got.section = titleOf(scope).trim(); await bringIntoView(scope); if (id !== run) return; await moveTo(scope); } }
+  // Filters first, like a person would: pick the metric or the campaign, then read the result.
+  if (card && Array.isArray(set) && set.length) {
+    const done = [];
+    for (const f of set) { const el = best(controlsIn(card), f.label, labelOf); if (!el) continue; let v = f.value; if (el.tagName === 'SELECT') { const o = best([...el.options], String(v), (x) => x.textContent) || [...el.options].find((x) => x.value === String(v)); if (!o) continue; v = o.value; } await moveTo(el, 'center'); if (id !== run) return; await click(); setNative(el, el.type === 'checkbox' ? v : String(v)); done.push(`${labelOf(el)}: ${f.value}`); await sleep(350); }
+    if (done.length) got.set = done.join(', ');
   }
-  if (value) { // the exact figure the answer quotes, inside the row or section just found
-    const want = digits(value); const root = scope || document.querySelector('.content');
-    const els = want && root ? [...root.querySelectorAll('td, dd, b, strong, .tile-v, .tk-v, em')].filter((el) => digits(el.textContent).includes(want)) : [];
-    const cell = els.sort((a, b) => a.textContent.length - b.textContent.length)[0];
-    if (cell) { if (!scope) await bringIntoView(cell); if (id !== run) return; await moveTo(cell, 'center'); await arrive(); if (id !== run) return; cell.classList.add('guide-val'); lit.push(cell); }
+  if (card) { await arrive(); if (id !== run) return; light(card); }
+  if (row) {
+    const pool = scope || document.querySelector('.content') || document;
+    let hit = best([...pool.querySelectorAll(ROWS)], row, (el) => el.textContent.slice(0, 400));
+    if (hit) { await bringIntoView(hit); if (id !== run) return; await moveTo(hit); await arrive(); if (id !== run) return; soften(card); light(hit); scope = hit; got.row = hit.textContent.trim().slice(0, 60); }
+    else if (card) { // not a row here: it may be a filter on this section (a campaign picker) or a bar on its chart
+      const sel = [...card.querySelectorAll('select')].map((el) => ({ el, o: best([...el.options], row, (x) => x.textContent) })).find((x) => x.o);
+      if (sel) { await moveTo(sel.el, 'center'); if (id !== run) return; await click(); setNative(sel.el, sel.o.value); light(sel.el); got.row = `filter: ${sel.o.textContent.trim()}`; await sleep(400); }
+      else if (!point) point = row;
+    }
+  }
+  if (point && card) {
+    const isDay = /\d{4}-\d{2}-\d{2}/.test(point) || !!dayKey(point); let pt = null;
+    if (isDay) { const wk = controlsIn(card).find((el) => el.type === 'checkbox' && el.checked && /week/i.test(`${labelOf(el)} ${el.closest('label')?.textContent || ''}`)); if (wk) { await moveTo(wk, 'center'); if (id !== run) return; await click(); wk.click(); await sleep(450); } } // a single day needs the daily view
+    pt = chartPoint(card, { label: point });
+    if (pt) { await bringIntoView(pt.el); if (id !== run) return; await moveToXY(pt.el, pt.x, pt.y); await arrive(); soften(card); got.point = pt.label; if (!got.row && row && norm(pt.label) === norm(row)) got.row = `bar: ${pt.label}`; }
+  }
+  if (value) { // the exact figure the answer quotes: inside the row or section just found, else as a plotted point, else wherever this page shows that same figure
+    const root = scope || document.querySelector('.content');
+    let cell = figureIn(root, value); let far = false;
+    if (!cell && card && !got.point) { const pt = chartPoint(card, { value }); if (pt) { await bringIntoView(pt.el); if (id !== run) return; await moveToXY(pt.el, pt.x, pt.y); await arrive(); soften(card); got.point = pt.label; got.value = `plotted at ${pt.label}`; } }
+    if (!cell && !got.value && card && scope !== card) cell = figureIn(card, value);
+    if (!cell && !got.value && !got.row && !got.point) { cell = figureIn(document.querySelector('.content'), value, false); far = !!cell; }
+    if (cell) { if (!scope || far || scope === card) await bringIntoView(cell); if (id !== run) return; await moveTo(cell, 'center'); await arrive(); if (id !== run) return; soften(card); cell.classList.add('guide-val'); lit.push(cell); got.value = `${textOf(cell).slice(0, 30)}${far ? ' (elsewhere on the page)' : ''}`; }
   }
   if (selector) { const el = document.querySelector(selector); if (el) { await moveTo(el, 'center'); await arrive(); if (id !== run) return; light(el); } }
   if (!section && !row && !selector && !value) { const h = document.querySelector('.page-h h1'); if (h) { document.querySelector('.content')?.scrollTo({ top: 0, behavior: 'smooth' }); await sleep(300); await moveTo(h); } }
@@ -135,7 +198,7 @@ export async function guide(stops, { before, intro } = {}) {
   try {
     if (before) await before({ moveTo, click, sleep });
     const lead = intro ? speak(intro, { queue: true, onStart: () => { if (id === run) caption(intro); } }) : null; // said while the cursor travels to the first stop
-    for (let i = 0; i < list.length && id === run; i++) { if (i) { clear(); } await step(list[i], id, i ? null : lead); }
+    for (let i = 0; i < list.length && id === run; i++) { if (i && list[i].tab !== list[i - 1].tab) clear(); await step(list[i], id, i ? null : lead); }
   } catch { /* the pointer is decoration; never let it break the chat */ }
   if (id === run) hideTimer = setTimeout(() => { if (id !== run) return; ptr?.classList.remove('on'); caption(''); setTimeout(() => id === run && clear(), 2500); }, 2600);
 }

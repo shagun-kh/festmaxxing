@@ -137,7 +137,7 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
     const head = lines(text, 1)[0] || ''; let said = false;
     for (const op of a.ops) { const prev = await operate(op, { intro: said ? '' : head }); said = true; typed.push({ tab: op.tab, section: op.section, fields: prev.filter((f) => !f.missing).map((f) => ({ label: f.label, value: f.value })) }); }
     if (typed.some((t) => t.fields.length)) setItems((p) => p.map((x) => (x.bid === bid ? { ...x, typed } : x)));
-    if (a.show?.stops?.length) await guide(a.show.stops.map((x) => ({ tab: x.tab, section: x.section, row: x.row, value: x.value, say: x.note || undefined })), { intro: said ? '' : head });
+    if (a.show?.stops?.length) await guide(a.show.stops.map((x) => ({ tab: x.tab, section: x.section, row: x.row, value: x.value, point: x.point, set: x.set, say: x.note || undefined })), { intro: said ? '' : head });
     else if (!said && voiceOn() && text) await narrate(lines(text, 3)); // no screen action: read the answer with subtitles
   }
   const stop = () => { if (stopper.current) { stopper.current.stopped = true; stopper.current.abort?.(); } stopGuide(); };
@@ -167,6 +167,11 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
           const did = [...a.ops.map((o) => `I set ${o.fields.map((f) => `${f.label} to ${f.value}`).join(' and ')} in ${o.section || 'that section'} on the ${TAB[o.tab] || o.tab} tab.`), ...(a.show?.stops?.length ? [`The cursor is showing ${a.show.stops.map((x) => `${x.row || x.section || 'the page'} on ${TAB[x.tab] || x.tab}`).join(', then ')}.`] : []), ...(proposals.length ? ['A card below is waiting for your confirmation.'] : [])];
           out.text = again && !again.toolCalls?.length && String(again.text || '').trim() ? again.text : did.length ? `Done. ${did.join(' ')}` : 'I looked the data up but did not manage to put the answer into words. Please ask again, or rephrase the question.';
           out.toolCalls = []; convo.current.push({ role: 'assistant', text: out.text });
+        }
+        if (!out.toolCalls?.length && !acts.current.show && !acts.current.ops.length && !proposals.length && trace.some((t) => /^(get_|query_|explain_|run_|experiment_|describe_)/.test(t.name))) {
+          // The answer quotes data but nothing was pointed at. Ask once for the exact evidence, so every data answer is shown on screen.
+          addStep('Planning where to point on screen');
+          try { const extra = await callChat({ system: systemPrompt(c), messages: [...convo.current, { role: 'user', text: '[App: you answered without showing the evidence on screen. Call show_in_app now with the exact rows, figures or chart points your answer above rests on. Call only that tool and write nothing.]' }], tools: TOOL_DEFS }, null, st); for (const call of extra.toolCalls || []) if (call.name === 'show_in_app') { try { executeTool(call.name, call.args || {}, ctx(proposals)); trace.push({ name: call.name, args: call.args, preview: 'queued' }); } catch { /* the answer stands without it */ } } } catch (e) { if (e.stopped) throw e; }
         }
         if (!out.toolCalls?.length) { const bid = `b${Date.now().toString(36)}`; const a = acts.current; setItems((p) => [...p, { type: 'bot', bid, text: out.text || '(no answer)', trace, asOf: c.asOf, shown: a.show?.stops || null }, ...proposals]); setTimeout(() => perform(a, bid, out.text), 200); return; }
         const results = [];
