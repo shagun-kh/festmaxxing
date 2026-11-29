@@ -36,13 +36,40 @@ function clientId() { try { let id = localStorage.getItem('gc-client-id'); if (!
 const SUGGEST = ['Are we on track for the attendee target?', 'Which campaigns should we scale, fix or stop, and why?', 'Where is the biggest bottleneck in the funnel?', 'Show me which campaign to cut and why', 'Execute this plan: stop the weakest campaign, put its budget behind the two cheapest, and give each owner a task for this week'];
 const LABEL = { plan: 'Plan', task: 'New task', task_update: 'Task update', campaign_change: 'Campaign change' };
 
-export default function Copilot({ onClose, goManage }) {
+// One model round trip with a client timeout and automatic retries. "Failed to fetch" (a dropped connection,
+// for example while the site is redeploying) and busy/timeout statuses are retried; real errors are not.
+async function callChat(payload, onRetry) {
+  let last;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) { onRetry?.(attempt); await new Promise((r) => setTimeout(r, 1200 * attempt)); }
+    const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 58000);
+    try {
+      const res = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json', 'x-client-id': clientId() }, body: JSON.stringify(payload), signal: ac.signal });
+      let out; try { out = await res.json(); } catch { out = null; }
+      if (res.ok && out && !out.error) return out;
+      const err = new Error(out?.error || `The AI service returned an unreadable response (${res.status}).`); err.limit = out?.limit; err.status = res.status;
+      if (![408, 429, 500, 502, 503, 504, 529].includes(res.status) || out?.limit) throw err;
+      last = err;
+    } catch (e) {
+      if (e.status && ![408, 429, 500, 502, 503, 504, 529].includes(e.status)) throw e; if (e.limit) throw e;
+      last = e.status ? e : new Error(e.name === 'AbortError' ? 'The AI service took too long to answer.' : 'The connection to the AI service dropped.');
+    } finally { clearTimeout(timer); }
+  }
+  throw last;
+}
+const SAVE_KEY = 'gc-chat-v1';
+function loadChat() { try { const j = JSON.parse(sessionStorage.getItem(SAVE_KEY) || 'null'); if (j && Array.isArray(j.items) && Array.isArray(j.convo)) return j; } catch { /* ignore */ } return { items: [], convo: [], pid: 0 }; }
+
+export default function Copilot({ onClose, goManage, openTask, hidden }) {
   const s = useStore();
-  const [items, setItems] = useState([]); // UI timeline: {type:'user'|'bot'|'proposal'|'error', ...}
+  const saved = useRef(null); if (!saved.current) saved.current = loadChat();
+  const [items, setItems] = useState(saved.current.items); // UI timeline: {type:'user'|'bot'|'proposal'|'error', ...}
   const [busy, setBusy] = useState(false); const [status, setStatus] = useState(''); const [input, setInput] = useState(''); const [left, setLeft] = useState(null); const [voice, setVoiceState] = useState(voiceOn());
   useEffect(() => onVoiceChange(setVoiceState), []);
   const startTour = () => { if (voiceSupported()) setVoice(true); setTimeout(() => guide(TOUR), 150); };
-  const convo = useRef([]); const events = useRef([]); const live = useRef(s); live.current = s; const end = useRef(); const pid = useRef(0);
+  const convo = useRef(saved.current.convo); const events = useRef([]); const live = useRef(s); live.current = s; const end = useRef(); const pid = useRef(saved.current.pid || 0);
+  // The conversation survives closing the panel (it stays mounted) and a page refresh (kept for this browser tab).
+  useEffect(() => { if (busy) return; try { const j = JSON.stringify({ items, convo: convo.current, pid: pid.current }); if (j.length < 1500000) sessionStorage.setItem(SAVE_KEY, j); else sessionStorage.removeItem(SAVE_KEY); } catch { /* storage full or blocked */ } }, [items, busy]);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [items, busy]);
 
   const ctx = (proposals) => { const c = live.current; return { tables: c.tables, asOf: c.asOf, settings: c.settings, tasks: c.state.tasks, fieldGuide: c.base.fieldGuide, readme: c.base.readme, dupes: c.dupes, datasetName: c.base.name, editCount: c.editCount, today: c.today, tour: () => { setTimeout(() => guide(TOUR), 300); }, show: ({ tab, section, row, asOf }) => guide({ tab, section, row, say: `${asOf && asOf !== c.asOf ? `Setting the date to ${dfmt(asOf)}. ` : ''}Opening ${TABS[tab]}${section ? `, ${section}` : ''}${row ? `. Here is ${row}` : ''}.` }, asOf && asOf !== c.asOf ? { before: async ({ moveTo, click }) => { const el = document.querySelector('.asof'); if (el) { await moveTo(el, 'center'); await click(); } c.setAsOf(asOf); await new Promise((r) => setTimeout(r, 350)); } } : {}), propose: (p) => { const id = `P${++pid.current}`; proposals.push({ type: 'proposal', id, status: 'pending', ...p }); return id; } }; };
@@ -57,9 +84,7 @@ export default function Copilot({ onClose, goManage }) {
     try {
       for (let step = 0; step < 10; step++) {
         const c = ctx(proposals);
-        const res = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json', 'x-client-id': clientId() }, body: JSON.stringify({ system: systemPrompt(c), messages: convo.current, tools: TOOL_DEFS }) });
-        let out; try { out = await res.json(); } catch { throw new Error(`The AI service returned an unreadable response (${res.status}).`); }
-        if (!res.ok || out.error) { const err = new Error(out.error || `AI service error ${res.status}`); err.limit = out.limit; throw err; }
+        const out = await callChat({ system: systemPrompt(c), messages: convo.current, tools: TOOL_DEFS }, (n) => setStatus(`Connection hiccup, trying again (${n} of 2)…`));
         if (out.remaining != null) setLeft(out.remaining);
         convo.current.push({ role: 'assistant', text: out.text, toolCalls: out.toolCalls, raw: out.raw });
         if (!out.toolCalls?.length) { setItems((p) => [...p, { type: 'bot', text: out.text || '(no answer)', trace, asOf: c.asOf }, ...proposals]); if (voiceOn() && out.text) speak(speakable(out.text), { queue: true }); return; }
@@ -78,7 +103,11 @@ export default function Copilot({ onClose, goManage }) {
     } catch (e) {
       // roll back the unanswered turn so the conversation stays valid
       while (convo.current.length && convo.current[convo.current.length - 1].role !== 'user') convo.current.pop(); convo.current.pop();
-      setItems((p) => [...p, { type: 'error', text: e.message, retry: e.limit ? null : text }]);
+      // If the user was asking for an action, keep their work: offer a task form prefilled with the campaign and owner in play.
+      const said = [...convo.current.filter((m) => m.role === 'user').map((m) => m.text), text].join(' ').toLowerCase(); const camps = live.current.tables.campaigns;
+      const camp = [...camps].reverse().find((c) => text.toLowerCase().includes(String(c.campaign_name).toLowerCase())) || camps.map((c) => [c, said.lastIndexOf(String(c.campaign_name).toLowerCase())]).filter(([, i]) => i >= 0).sort((a, b) => b[1] - a[1])[0]?.[0];
+      const wantsTask = /\b(task|assign|action|to-?do|follow.?up|owner|plan|set (it|this) up|execute)\b/i.test(text);
+      setItems((p) => [...p, { type: 'error', text: `${e.message} Your conversation is kept.`, retry: e.limit ? null : text, draft: wantsTask ? { title: '', description: text, campaign_id: camp?.campaign_id || '', owner_name: camp?.owner_name || '', rationale: `Requested in the copilot: ${text}`.slice(0, 300) } : null }]);
     } finally { setBusy(false); setStatus(''); }
   }
 
@@ -102,13 +131,13 @@ export default function Copilot({ onClose, goManage }) {
   const cname = (id) => s.tables.campaigns.find((c) => c.campaign_id === id)?.campaign_name || id || 'None';
 
   return (
-    <aside className="copilot" aria-label="AI growth copilot">
-      <div className="cp-h"><div><b>Copilot</b><div className="muted small">Answers from the live data as of {dfmt(s.asOf)}</div></div><div className="row">{voiceSupported() && <button className={`btn sm ${voice ? 'voice-on' : ''}`} aria-pressed={voice} title={voice ? 'The copilot speaks its answers and what it is doing. Click to mute.' : 'Let the copilot speak its answers and what it is doing'} onClick={() => { setVoice(!voice); if (!voice) speak('Voice on. I will say what I am doing.'); }}>{voice ? 'Voice on' : 'Voice off'}</button>}<button className="btn sm" onClick={() => { convo.current = []; events.current = []; setItems([]); }}>New chat</button><button className="btn sm ghost" onClick={onClose} aria-label="Close copilot">✕</button></div></div>
+    <aside className="copilot" aria-label="AI growth copilot" hidden={hidden}>
+      <div className="cp-h"><div><b>Copilot</b><div className="muted small">Answers from the live data as of {dfmt(s.asOf)}</div></div><div className="row">{voiceSupported() && <button className={`btn sm ${voice ? 'voice-on' : ''}`} aria-pressed={voice} title={voice ? 'The copilot speaks its answers and what it is doing. Click to mute.' : 'Let the copilot speak its answers and what it is doing'} onClick={() => { setVoice(!voice); if (!voice) speak('Voice on. I will say what I am doing.'); }}>{voice ? 'Voice on' : 'Voice off'}</button>}<button className="btn sm" onClick={() => { convo.current = []; events.current = []; setItems([]); try { sessionStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } }}>New chat</button><button className="btn sm ghost" onClick={onClose} aria-label="Close copilot">✕</button></div></div>
       <div className="cp-msgs">
         {!items.length && <div><p className="muted small mb">Every answer is computed from the loaded data, lists the lookups behind it, and says so when the data can't answer.</p><button className="btn primary sm mb" onClick={startTour}>Take the guided tour{voiceSupported() ? ' with voice' : ''}</button><div className="chips">{SUGGEST.map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}</div></div>}
         {items.map((it, i) => {
           if (it.type === 'user') return <div key={i} className="msg user">{it.text}</div>;
-          if (it.type === 'error') return <div key={i} className="err">{it.text}{it.retry && <> <button className="btn sm" onClick={() => send(it.retry)}>Retry</button></>}</div>;
+          if (it.type === 'error') return <div key={i} className="err">{it.text}{it.retry && <> <button className="btn sm" onClick={() => send(it.retry)}>Retry</button></>}{it.draft && openTask && <> <button className="btn sm" onClick={() => openTask(it.draft)}>Create the task by hand{it.draft.owner_name ? ` for ${it.draft.owner_name}` : ''}</button></>}</div>;
           if (it.type === 'bot') return (<div key={i} className="msg bot"><div dangerouslySetInnerHTML={{ __html: md(it.text) }} />
             {it.trace?.length > 0 && <details className="trace"><summary>Data used: {it.trace.length} lookup{it.trace.length > 1 ? 's' : ''} ({[...new Set(it.trace.map((t) => t.name))].join(', ')})</summary>{it.trace.map((t, j) => <pre key={j}>{t.name}({JSON.stringify(t.args)}){'\n'}→ {t.preview}{t.preview.length >= 1200 ? '…' : ''}</pre>)}</details>}</div>);
           const p = it.payload;

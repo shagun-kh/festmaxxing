@@ -103,7 +103,7 @@ export default function App() {
           {tab === 'data' && <DataPage />}
         </div>
       </div>
-      {chat && <Copilot onClose={() => setChat(false)} goManage={() => setTab('manage')} />}
+      <Copilot hidden={!chat} onClose={() => setChat(false)} goManage={() => setTab('manage')} openTask={openTask} />
       {s.toast && <div className="toast">{s.toast}</div>}
     </div>
   );
