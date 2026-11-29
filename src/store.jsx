@@ -3,6 +3,17 @@ import { parseWorkbook, dedupe, applyOverlay, TABLES } from './engine/load.js';
 import { addDays, computeSnapshot, computeSeries, datasetInfo, DEFAULT_SETTINGS } from './engine/metrics.js';
 import { todayIso } from './format.js';
 
+// What a set of changes did, in a form that can be put back: used by the copilot's Revert.
+export function diffUndo(before, after, key) {
+  const J = JSON.stringify; const ids = (l) => new Set((l || []).map((x) => x.id)); const added = (k) => { const b = ids(before[k]); return (after[k] || []).filter((x) => !b.has(x.id)).map((x) => x.id); };
+  const bt = new Map((before.tasks || []).map((t) => [t.id, t])); const bo = before.overlays?.[key] || {}; const ao = after.overlays?.[key] || {}; const overlayPrev = {};
+  for (const k of Object.keys(ao)) if (J(ao[k]) !== J(bo[k])) overlayPrev[k] = k in bo ? bo[k] : '__absent__';
+  const settingsPrev = {}; for (const k of Object.keys(after.settings || {})) if (J(after.settings[k]) !== J(before.settings?.[k])) settingsPrev[k] = k in (before.settings || {}) ? before.settings[k] : '__absent__';
+  const u = { key, tasksAdded: added('tasks'), tasksPrev: (after.tasks || []).filter((t) => bt.has(t.id) && J(bt.get(t.id)) !== J(t)).map((t) => bt.get(t.id)), overlayPrev, settingsPrev, briefsAdded: added('briefs'), experimentsAdded: added('experiments'), trackersAdded: added('trackers') };
+  u.count = u.tasksAdded.length + u.tasksPrev.length + Object.keys(overlayPrev).length + Object.keys(settingsPrev).length + u.experimentsAdded.length + u.trackersAdded.length;
+  return u;
+}
+
 const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
 
@@ -151,6 +162,16 @@ export function StoreProvider({ children }) {
       deleteExperiment(id) { mutate((p) => ({ ...p, experiments: (p.experiments || []).filter((e) => e.id !== id) }), `Experiment ${id} deleted`); },
       addTracker(t) { const id = `K-${Date.now().toString(36).toUpperCase()}`; mutate((p) => ({ ...p, trackers: [...(p.trackers || []), { id, ...t, created_at: new Date().toISOString() }] }), `Tracker added: ${t.label}`); return id; },
       deleteTracker(id) { mutate((p) => ({ ...p, trackers: (p.trackers || []).filter((t) => t.id !== id) }), `Tracker ${id} removed`); },
+      getState: () => stateRef.current,
+      applyUndo(u, label) {
+        mutate((p) => {
+          const gone = new Set(u.tasksAdded); const prev = new Map(u.tasksPrev.map((t) => [t.id, t]));
+          const ov = { ...(p.overlays?.[u.key] || {}) }; for (const [k, v] of Object.entries(u.overlayPrev)) { if (v === '__absent__') delete ov[k]; else ov[k] = v; }
+          const st = { ...p.settings }; for (const [k, v] of Object.entries(u.settingsPrev)) { if (v === '__absent__') delete st[k]; else st[k] = v; }
+          const drop = (list, idsGone) => (list || []).filter((x) => !idsGone.includes(x.id));
+          return { ...p, tasks: p.tasks.filter((t) => !gone.has(t.id)).map((t) => prev.get(t.id) || t), overlays: { ...p.overlays, [u.key]: ov }, settings: st, briefs: drop(p.briefs, u.briefsAdded), experiments: drop(p.experiments, u.experimentsAdded), trackers: drop(p.trackers, u.trackersAdded) };
+        }, `Reverted: ${label}`);
+      },
       deleteBrief(id) { mutate((p) => ({ ...p, briefs: (p.briefs || []).filter((b) => b.id !== id) }), `Brief ${id} removed`); },
       resetEdits() { mutate((p) => ({ ...p, overlays: { ...p.overlays, [key]: {} } }), 'All data edits for this dataset were reset'); },
       resetEverything() { mutate(() => ({ ...EMPTY }), 'Workspace reset'); },

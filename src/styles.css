@@ -313,3 +313,12 @@ tr.guide-hl td { background: var(--brand-soft) !important; } tr.guide-hl { outli
   .st-two { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
 }
 @container canvas (min-width: 900px) and (max-width: 1250px) { .st-two .st-list li { grid-template-columns: 28px minmax(0, 1fr); } .st-two .st-list li > .row { grid-column: 2; } .st-goal-l .tk-stub { width: 170px; padding: 16px; } }
+
+/* chat: one scrolling column, nothing clipped; agentic cursor value highlight; message actions */
+.cp-msgs > * { flex: none; } .cp-msgs { overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth; overscroll-behavior: contain; } .msg.bot { overflow-x: auto; overflow-y: visible; }
+.guide-val { background: #ffe14d !important; color: #000 !important; outline: 2px solid #000; outline-offset: 1px; }
+.msg-acts { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; } .msg-acts .btn { height: 24px; font-size: 11px; padding: 0 8px; color: var(--text-2); }
+.msg.user-w { align-self: flex-end; max-width: 88%; display: flex; flex-direction: column; align-items: flex-end; } .msg.user-w .msg.user { max-width: 100%; }
+.cp-note { font-size: 12px; color: var(--muted); border-left: 2px solid var(--line); padding-left: 8px; }
+.cp-edit { font-size: 12px; background: var(--brand-soft); padding: 6px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--brand-line); }
+.btn.stop { background: #000; color: #fff; border-color: #000; }

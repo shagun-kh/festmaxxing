@@ -1,7 +1,7 @@
 // On-screen pointer the copilot uses to show where something is: it moves to a tab, opens it,
 // scrolls to a card and a row inside it, and highlights them. It only reads and clicks the
 // navigation; it never saves anything.
-import { speak, hush } from './voice.js';
+import { speak, hush, voiceOn } from './voice.js';
 
 const TAB_LABEL = { brief: 'Brief', overview: 'Overview', campaigns: 'Campaigns', diagnose: 'Diagnose', decide: 'Decide', manage: 'Manage', data: 'Data' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -24,7 +24,8 @@ async function moveTo(el, where = 'head') {
 }
 async function click() { const p = pointer(); p.classList.add('click'); await sleep(220); p.classList.remove('click'); }
 function light(el) { el.classList.add('guide-hl'); lit.push(el); }
-function clear() { for (const el of lit) el.classList.remove('guide-hl'); lit = []; }
+function clear() { for (const el of lit) el.classList.remove('guide-hl', 'guide-val'); lit = []; }
+const digits = (s) => String(s || '').replace(/[^0-9.%]/g, '');
 async function bringIntoView(el) { for (let d = el.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) d.open = true; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); await sleep(520); }
 
 // Best matching element by how many of the wanted words its text holds.
@@ -50,9 +51,9 @@ export const stopGuide = cancel;
 async function step(stop, id) {
   const talk = stop.say ? (caption(stop.say), speak(stop.say)) : null;
   await stepCore(stop, id);
-  if (talk && id === run) await talk;
+  if (talk && id === run) { await talk; if (!voiceOn()) await sleep(Math.min(3200, 1100 + stop.say.length * 22)); }
 }
-async function stepCore({ tab, section, row, selector }, id) {
+async function stepCore({ tab, section, row, selector, value }, id) {
   if (tab && TAB_LABEL[tab]) {
     const btn = [...document.querySelectorAll('.tab')].find((b) => b.textContent.trim().startsWith(TAB_LABEL[tab]));
     if (btn && !btn.classList.contains('on')) { if (btn.getBoundingClientRect().left >= 0) { await moveTo(btn, 'center'); if (id !== run) return; await click(); } btn.click(); await sleep(380); }
@@ -64,10 +65,47 @@ async function stepCore({ tab, section, row, selector }, id) {
     const rows = [...(scope || document.querySelector('.content') || document).querySelectorAll('tbody tr, .pl-row, .tl-row, .funnel-row, .sharelist > div, .brief')];
     let hit = best(rows, row, (el) => el.textContent.slice(0, 400));
     if (!hit && scope) hit = best([...document.querySelectorAll('.content tbody tr, .content .pl-row, .content .tl-row, .content .funnel-row')], row, (el) => el.textContent.slice(0, 400));
-    if (hit) { await bringIntoView(hit); if (id !== run) return; await moveTo(hit); light(hit); }
+    if (hit) { await bringIntoView(hit); if (id !== run) return; await moveTo(hit); light(hit); scope = hit; }
+  }
+  if (value) { // the exact figure the answer quotes, inside the row or section just found
+    const want = digits(value); const root = scope || document.querySelector('.content');
+    const els = want && root ? [...root.querySelectorAll('td, dd, b, strong, .tile-v, .tk-v, em')].filter((el) => digits(el.textContent).includes(want)) : [];
+    const cell = els.sort((a, b) => a.textContent.length - b.textContent.length)[0];
+    if (cell) { if (!scope) await bringIntoView(cell); if (id !== run) return; await moveTo(cell, 'center'); cell.classList.add('guide-val'); lit.push(cell); }
   }
   if (selector) { const el = document.querySelector(selector); if (el) { await moveTo(el, 'center'); light(el); } }
-  if (!section && !row && !selector) { const h = document.querySelector('.page-h h1'); if (h) { document.querySelector('.content')?.scrollTo({ top: 0, behavior: 'smooth' }); await sleep(300); await moveTo(h); } }
+  if (!section && !row && !selector && !value) { const h = document.querySelector('.page-h h1'); if (h) { document.querySelector('.content')?.scrollTo({ top: 0, behavior: 'smooth' }); await sleep(300); await moveTo(h); } }
+}
+
+// --- Operating the screen: the pointer goes to a field and types into it, like a person would. ---
+const labelOf = (el) => el.closest('.field')?.querySelector('span')?.textContent || el.getAttribute('aria-label') || el.getAttribute('placeholder') || '';
+function setNative(el, v) {
+  if (el.type === 'checkbox') { const want = v === true || /^(true|yes|on|1|checked)$/i.test(String(v)); if (el.checked !== want) el.click(); return; }
+  const proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v);
+  el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+}
+// fields: [{ label, value }]. Returns what each field held before, so the change can be reverted.
+export async function operate({ tab, section, fields }, { animate = true } = {}) {
+  const id = ++run; clearTimeout(hideTimer); clear(); const prev = [];
+  try {
+    if (animate) await stepCore({ tab, section }, id); else if (tab && TAB_LABEL[tab]) { const btn = [...document.querySelectorAll('.tab')].find((b) => b.textContent.trim().startsWith(TAB_LABEL[tab])); if (btn && !btn.classList.contains('on')) { btn.click(); await sleep(350); } }
+    if (id !== run) return prev;
+    const scope = (section && best(sectionsOn(), section, titleOf)) || document.querySelector('.content');
+    for (const f of fields || []) {
+      const els = [...scope.querySelectorAll('input:not([type=file]):not([disabled]), select, textarea')];
+      const el = best(els, f.label, labelOf) || best([...document.querySelectorAll('.content input:not([type=file]):not([disabled]), .content select, .content textarea')], f.label, labelOf);
+      if (!el) { prev.push({ label: f.label, missing: true }); continue; }
+      prev.push({ label: labelOf(el), value: el.type === 'checkbox' ? el.checked : el.value });
+      let v = f.value; if (el.tagName === 'SELECT') { const o = best([...el.options], String(v), (x) => x.textContent) || [...el.options].find((x) => x.value === String(v)); if (!o) continue; v = o.value; }
+      if (animate) { await bringIntoView(el); if (id !== run) return prev; await moveTo(el, 'center'); await click(); light(el); caption(`Setting ${labelOf(el)} to ${f.value}`); }
+      if (animate && el.tagName === 'INPUT' && el.type !== 'checkbox' && el.type !== 'date') { const s = String(v); for (let i = 1; i <= s.length; i++) { if (id !== run) break; setNative(el, s.slice(0, i)); await sleep(70); } }
+      setNative(el, el.type === 'checkbox' ? v : String(v));
+      if (animate) await sleep(450);
+    }
+  } catch { /* never let the pointer break the chat */ }
+  if (animate && id === run) hideTimer = setTimeout(() => { if (id !== run) return; ptr?.classList.remove('on'); caption(''); setTimeout(() => id === run && clear(), 2500); }, 1800);
+  return prev;
 }
 
 // Runs one or more { tab, section, row } stops in order. A new call cancels the one in progress.
