@@ -1,9 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap');
-/* One neutral ramp, three text roles, one accent. Spacing sits on a 4px grid. */
+/* Black, white and one electric blue, square corners, mono uppercase labels. Spacing sits on a 4px grid. */
 :root {
-  --bg:#f5f6f7; --surface:#fff; --soft:#f1f2f4; --line:#e4e6ea; --line-2:#eef0f2;
-  --text:#15171c; --text-2:#4a505c; --muted:#737a88;
-  --brand:#be185d; --brand-d:#9d174d; --brand-soft:#fce8f1; --brand-line:#f3c4d9;
+  --bg:#fff; --surface:#fff; --soft:#f3f3f3; --line:#d9d9d9; --line-2:#ebebeb;
+  --text:#000; --text-2:rgba(0,0,0,.72); --muted:rgba(0,0,0,.56);
+  --brand:#0f5bff; --brand-d:#0a45cc; --brand-soft:#e9f0ff; --brand-line:#9dbbff;
   --good:#0a7a28; --good-bg:#e6f5ea; --warn:#8a5a00; --warn-bg:#fcf1d4; --bad:#b42318; --bad-bg:#fdeae8;
   --mono:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --ease:cubic-bezier(.2,0,0,1);
@@ -146,3 +146,37 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 @media (max-width: 1100px) { .g2, .g3, .g21 { grid-template-columns: 1fr; } .tiles { grid-template-columns: repeat(2, minmax(0,1fr)); } .kpis { grid-template-columns: 1fr 1fr; } .ticket { grid-column: 1 / -1; } .strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } .strip > div:nth-child(4) { border-left: 0; } .strip > div:nth-child(n+4) { border-top: 1px solid var(--line-2); } .funnel-row { grid-template-columns: 130px 1fr 110px; }
   .side { position: fixed; inset: 0 auto 0 0; z-index: 45; transform: translateX(-100%); transition: transform .2s var(--ease); } .side.open { transform: none; box-shadow: 12px 0 40px rgba(16,24,40,.18); } .scrim { display: block; position: fixed; inset: 0; background: rgba(17,24,39,.35); z-index: 44; } .btn.burger { display: inline-flex; } .content { padding: 16px 16px 40px; } .top { padding: 8px 16px; } .asof input[type=range] { display: none; } }
 @media (max-width: 560px) { .tiles { grid-template-columns: 1fr 1fr; gap: 12px; } .tile-v { font-size: 20px; } .asof .seg { display: none; } .form { grid-template-columns: 1fr; } .ticket { flex-direction: column; } .tk-perf { width: auto; height: 0; border-left: 0; border-top: 1px dashed #c9cdd5; margin: 0 8px; } .tk-perf::before, .tk-perf::after { display: none; } .tk-stub { width: auto; } .strip { grid-template-columns: 1fr 1fr; } .strip > div { border-left: 0; border-top: 1px solid var(--line-2); } .strip > div:nth-child(-n+2) { border-top: 0; } .kpis { grid-template-columns: 1fr; } }
+
+/* theme: black sidebar, square corners, hairline rules, mono uppercase labels with a square marker */
+.app *, .modal-bg *, .toast { border-radius: 0 !important; } .live-dot { border-radius: 50% !important; }
+.side { background: #000; color: #fff; border-right: 0; }
+.logo { border-bottom-color: rgba(255,255,255,.18); } .logo small { color: rgba(255,255,255,.5); font: 300 11px var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+.side-sec { border-bottom-color: rgba(255,255,255,.18); }
+.side-l, .menu-l { font: 300 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; } .side-l { color: rgba(255,255,255,.5); }
+.side-box small, .dot-ic, .save { color: rgba(255,255,255,.5); }
+.tab { color: rgba(255,255,255,.72); } .tab:hover { background: rgba(255,255,255,.1); color: #fff; }
+.tab.on { background: var(--brand); color: #fff; } .tab.on .ic { color: #fff; } .tab .count { color: inherit; opacity: .7; }
+.side-cta { background: transparent; border-color: rgba(255,255,255,.25); color: #fff; } .side-cta:hover { background: rgba(255,255,255,.1); } .side-cta small, .side-cta .ic { color: rgba(255,255,255,.5); }
+.top { border-bottom-color: #000; } .asof { border-color: #000; } .asof b { font: 300 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+.page-h h1 { font-size: 32px; font-weight: 400; line-height: 1.15; }
+.card h3, .modal header h3 { font: 400 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; display: flex; align-items: center; gap: 8px; }
+.card h3::before { content: ''; width: 6px; height: 6px; background: #000; flex: none; }
+.card-h { margin-bottom: 20px; } .sub { margin-top: 8px; }
+.tile-l, .strip span, .tk-stub dt { font: 300 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.tile-v, .tk-v, .strip b { font-weight: 400; }
+.ticket { background: #000; border-color: #000; color: #fff; } .ticket .tile-l, .ticket .tile-n, .ticket .tk-v span, .ticket .tk-stub dt { color: rgba(255,255,255,.6); }
+.ticket .meter { background: rgba(255,255,255,.2); } .tk-perf { border-left-color: rgba(255,255,255,.4); } .tk-perf::before, .tk-perf::after { border-color: #000; }
+.btn { border-color: #000; } .btn.primary { background: var(--brand); border-color: var(--brand); } .btn.primary:hover { background: var(--brand-d); border-color: var(--brand-d); }
+.btn.ghost { border-color: transparent; } .btn.icon.on { background: #000; color: #fff; }
+.chip { font: 400 11px var(--mono); text-transform: uppercase; letter-spacing: .04em; padding: 3px 8px; }
+.segs { background: transparent; border: 1px solid #000; padding: 0; gap: 0; } .seg { height: 26px; padding: 0 12px; } .seg.on { background: #000; color: #fff; box-shadow: none; }
+.asof .seg.on { background: #000; color: #fff; }
+.tbl th { font: 300 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; border-bottom-color: #000; }
+.menu { border-color: #000; box-shadow: none; } .modal { box-shadow: none; border: 1px solid #000; }
+input, select, textarea { border-color: #8c8c8c; } input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--brand); outline-offset: 0; }
+.how summary, .trace summary { font: 300 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+.copilot { border-left-color: #000; } .cp-h { border-bottom-color: #000; } .cp-h b { font: 400 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+.msg.user { background: #000; color: #fff; } .proposal { border-color: #000; border-left: 2px solid var(--brand); }
+.funnel-bar { background: #bdbdbd; } .note { border-left: 2px solid #000; } .note.warn { border-left-color: var(--warn); }
+.logo small { white-space: nowrap; font-size: 10px; } .logo { gap: 8px; padding: 0 16px; }
+.tbl th:first-child, .tbl td:first-child { padding-left: 0; } .tbl th:last-child, .tbl td:last-child { padding-right: 0; }

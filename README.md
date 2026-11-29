@@ -90,6 +90,10 @@ React 18, Vite 6, Chart.js 4, SheetJS (xlsx parsing in the browser), Google Gemi
 - `scripts/tools-test.mjs`: every copilot tool, including a query for a field that does not exist (returns a "data cannot answer" error to the model).
 - `scripts/e2e.mjs`, `scripts/e2e2.mjs`: browser tests of all tabs, chat to task with confirmation, persistence across reload, workbook upload, record edit, daily result logging, restore original.
 
+## Design
+
+The interface borrows the visual language of risalabs.ai as a nod to the brief: black, white and one electric blue, square corners, hairline rules, Geist with Geist Mono uppercase labels. It is a student submission and not a RISA product; no RISA logo or assets are used. An earlier pass followed the unslop design guidance by Damir Sokolovsky (CC BY 4.0).
+
 ## Known limitations
 
 - One event edition only, so no year-on-year view. No demographics, city, revenue or venue capacity in the data; the copilot says so rather than guessing.

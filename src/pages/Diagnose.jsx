@@ -7,7 +7,7 @@ import { nf, inr, pct, dfmt } from '../format.js';
 const METRICS = { registrations: 'New registrations', identified: 'New identified people', spend: 'Spend', clicks: 'Clicks', sessions: 'Landing-page sessions', impressions: 'Impressions', confirmed_net: 'Net change in confirmed', opt_outs: 'Opt-outs', visitors: 'New verified visitors' };
 
 // Sequential neutral shading for the conversion matrix
-const shade = (v, lo, hi) => { if (v == null) return {}; const t = hi > lo ? (v - lo) / (hi - lo) : 0.5; const steps = ['#f4f5f7', '#e4e7ec', '#cdd2db', '#a9b0bd', '#6b7487']; const i = Math.max(0, Math.min(4, Math.floor(t * 5))); return { background: steps[i], color: i >= 4 ? '#fff' : '#111827' }; };
+const shade = (v, lo, hi) => { if (v == null) return {}; const t = hi > lo ? (v - lo) / (hi - lo) : 0.5; const steps = ['#f3f3f3', '#e3e3e3', '#cfcfcf', '#a8a8a8', '#6b6b6b']; const i = Math.max(0, Math.min(4, Math.floor(t * 5))); return { background: steps[i], color: i >= 4 ? '#fff' : '#111827' }; };
 
 export default function Diagnose({ openTask }) {
   const { snapshot: s, tables, asOf, settings, info } = useStore();

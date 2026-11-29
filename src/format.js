@@ -10,5 +10,5 @@ export const OTHER = '#9aa0a6';
 export const STATUS = { good: '#0aac23', warning: '#fbb315', serious: '#f18a59', critical: '#dc3c3d' };
 
 // One accent for the thing that matters in a chart; everything else sits in neutral steps.
-export const ACCENT = '#be185d';
-export const N = { 1: '#dfe2e8', 2: '#b9bfca', 3: '#7d8696' };
+export const ACCENT = '#0f5bff';
+export const N = { 1: '#e3e3e3', 2: '#bdbdbd', 3: '#7a7a7a' };

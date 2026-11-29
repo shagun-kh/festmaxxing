@@ -6,10 +6,10 @@ const BAR_DEFAULTS = [N[2], ACCENT, N[3]]; const LINE_DEFAULTS = [ACCENT, N[3], 
 const MONO = "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, Tooltip, Legend, Filler);
-Object.assign(ChartJS.defaults.plugins.tooltip, { backgroundColor: '#111827', padding: 10, cornerRadius: 8, titleFont: { weight: '600' }, displayColors: true, boxPadding: 4 });
+Object.assign(ChartJS.defaults.plugins.tooltip, { backgroundColor: '#000', padding: 10, cornerRadius: 0, titleFont: { weight: '600' }, displayColors: true, boxPadding: 4 });
 ChartJS.defaults.font.family = 'Geist, system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
-ChartJS.defaults.font.size = 12; ChartJS.defaults.color = '#6b7487';
-const GRID = '#eef0f3';
+ChartJS.defaults.font.size = 12; ChartJS.defaults.color = '#6b6b6b';
+const GRID = '#ebebeb';
 const TICK = { family: MONO, size: 11 };
 
 // Draws the value at the end of each bar (direct labels).
@@ -17,7 +17,7 @@ const barLabels = {
   id: 'barLabels',
   afterDatasetsDraw(chart, _a, opts) {
     if (!opts?.format) return;
-    const { ctx } = chart; ctx.save(); ctx.fillStyle = '#111827'; ctx.font = `500 11px ${MONO}`;
+    const { ctx } = chart; ctx.save(); ctx.fillStyle = '#000'; ctx.font = `500 11px ${MONO}`;
     chart.data.datasets.forEach((ds, di) => {
       if (opts.datasets && !opts.datasets.includes(di)) return;
       chart.getDatasetMeta(di).data.forEach((el, i) => {
@@ -30,7 +30,7 @@ const barLabels = {
 };
 
 export function BarChart({ labels, datasets, horizontal = false, height = 260, valueFormat = nf, labelBars = true, stacked = false, legend, skipTicks = false }) {
-  const data = { labels, datasets: datasets.map((d, i) => ({ borderRadius: 4, maxBarThickness: 28, backgroundColor: BAR_DEFAULTS[i] || N[1], ...d })) };
+  const data = { labels, datasets: datasets.map((d, i) => ({ borderRadius: 0, maxBarThickness: 28, backgroundColor: BAR_DEFAULTS[i] || N[1], ...d })) };
   const valAxis = { grid: { color: GRID }, border: { display: false }, ticks: { callback: (v) => valueFormat(v), font: TICK }, beginAtZero: true, stacked, grace: labelBars ? '12%' : 0 };
   const catAxis = { grid: { display: false }, stacked, ticks: skipTicks ? { autoSkip: true, maxRotation: 0, maxTicksLimit: 8, font: TICK } : { autoSkip: false } };
   const options = {
