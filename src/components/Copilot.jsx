@@ -68,15 +68,18 @@ function Thinking({ steps, note }) {
     {note && <div className="muted small">{note}</div>}
   </div>);
 }
+// Starter prompts, grouped by what the copilot does. Each one is a real request that runs on the loaded data.
 const CAPS = [
-  ['Answer from the data', 'Are we on track for the attendee target?', 'What do I need to set up before the data can say anything?'],
-  ['Diagnose why a number changed', 'Why did registrations dip in early March?', null],
-  ['Recommend what to scale, fix or stop', 'Which campaigns should we scale, fix or stop, and why?', 'Suggest campaigns for my goal and budget, then set them up'],
-  ['Show it on screen', 'Show me which campaign to cut and why', null],
-  ['Build a plan and execute it', 'Execute this plan: stop the weakest campaign, put its budget behind the two cheapest, and give each owner a task for this week', 'Guide me: build my strategy day by day'],
-  ['Fill in a form for you', 'Fill in a task form for the Paid Social owner to bring the opt-out rate under the threshold', 'Fill in a task form for my first launch step'],
-  ['Add a live tracker', 'Track cost per registration for Paid Social with a target under ₹120', 'Add trackers for registrations and cost per registration'],
+  { cat: 'Ask the data', hint: 'Answers with the exact rows highlighted', icon: 'M4 19V5M4 19h16M8 16v-5M12 16V8M16 16v-7', qs: ['Are we on track for the attendee target?', 'What are the major drivers of our spend?', 'How much budget is left?'] },
+  { cat: 'See a trend', hint: 'Opens Trend, sets the filters, rings the day', icon: 'M3 17l6-6 4 4 8-9M15 6h6v6', qs: ['What is the current spend trend?', 'Show me the clicks trend for Paid Social', 'Which day had the most registrations?'] },
+  { cat: 'Find the cause', hint: 'Ranks the likely causes with evidence', icon: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', qs: ['Why did registrations dip in early March?', 'Where is the biggest drop in our funnel?', 'Is Creator Partners worth the money?'] },
+  { cat: 'Decide', hint: 'Scale, fix or stop, and budget what-ifs', icon: 'M12 3v18M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z', qs: ['Which campaigns should we scale, fix or stop, and why?', 'If I move ₹20,000 from Paid Social to Student Referrals, what happens?'] },
+  { cat: 'Do it for me', hint: 'Types into forms, drafts plans, adds trackers', icon: 'M13 2L4 14h7l-1 8 9-12h-7z', qs: ['Execute this plan: stop the weakest campaign, put its budget behind the two cheapest, and give each owner a task for this week', 'Fill in a task form for the Paid Social owner to bring the opt-out rate under the threshold', 'Track cost per registration for Paid Social with a target under ₹120', 'Put some example values in the metric tree'] },
 ];
+const CAPS_BLANK = [
+  { cat: 'Set up this event', hint: 'I guide you and build it with you', icon: 'M13 2L4 14h7l-1 8 9-12h-7z', qs: ['Guide me: build my strategy day by day', 'Suggest campaigns for my goal and budget, then set them up', 'Fill in a task form for my first launch step', 'Add trackers for registrations and cost per registration', 'What do I need to set up before the data can say anything?'] },
+];
+const CapIcon = ({ d }) => <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 const HIST_KEY = 'gc-chats-v1';
 function loadHistory() { try { const j = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); return Array.isArray(j) ? j : []; } catch { return []; } }
 function saveHistory(list) { let l = list.slice(0, 20); while (l.length) { try { localStorage.setItem(HIST_KEY, JSON.stringify(l)); return l; } catch { l = l.slice(0, -1); } } try { localStorage.removeItem(HIST_KEY); } catch { /* ignore */ } return l; }
@@ -117,6 +120,7 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
   useEffect(() => onVoiceChange(setVoiceState), []);
   const acts = useRef({ show: null, ops: [] }); const stopper = useRef(null); const [editFrom, setEditFrom] = useState(null);
   const startTour = () => { if (voiceSupported()) setVoice(true); setTimeout(() => guide(TOUR), 150); };
+  useEffect(() => { const h = () => startTour(); window.addEventListener('gc-tour', h); return () => window.removeEventListener('gc-tour', h); }, []);
   const convo = useRef(saved.current.convo); const events = useRef([]); const live = useRef(s); live.current = s; const end = useRef(); const pid = useRef(saved.current.pid || 0);
   // The conversation survives closing the panel (it stays mounted) and a page refresh (kept for this browser tab).
   const chatId = useRef(saved.current.id || newId()); const [history, setHistory] = useState(loadHistory); const [showHist, setShowHist] = useState(false);
@@ -234,10 +238,11 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
           {history.map((h) => <div key={h.id} className={`hist-i ${h.id === chatId.current ? 'on' : ''}`}><button className="hist-o" onClick={() => openChat(h)}><b>{h.title}</b><small>{new Date(h.ts).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} · {h.n} question{h.n === 1 ? '' : 's'}{h.id === chatId.current ? ' · open now' : ''}</small></button><button className="btn sm ghost" aria-label={`Delete conversation ${h.title}`} onClick={() => dropChat(h.id)}>✕</button></div>)}
           <button className="btn sm mt" onClick={() => setShowHist(false)}>Back to the conversation</button></div>}
         {!showHist && !items.length && <div><p className="cp-intro"><b>Describe it and I do it.</b> I answer from the loaded data, show you where it is on screen, and set things up for you to confirm. Nothing saves without your click.</p>
-          <div className="plan-k">What I can do · click one to try it</div>
-          <div className="chips caps">{CAPS.map(([cap, q, sq]) => { const text = s.tables.campaigns.length ? q : sq; return text ? <button key={cap} onClick={() => send(text)}><b>{cap}</b><span>{text}</span></button> : null; })}
-            <button onClick={() => window.dispatchEvent(new Event('gc-scratch'))}><b>Start a new event from scratch</b><span>A blank event, then I guide you day by day</span></button>
-            <button onClick={startTour}><b>Take the guided tour{voiceSupported() ? ' with voice' : ''}</b><span>I walk the pointer through every view and explain it</span></button></div></div>}
+          <div className="plan-k">What I can do · click one to watch it work</div>
+          <div className="caps">{(s.tables.campaigns.length ? CAPS : CAPS_BLANK).map((c) => <section key={c.cat} className="cap-g"><header><span className="cap-ico"><CapIcon d={c.icon} /></span><div><b>{c.cat}</b><small>{c.hint}</small></div></header>{c.qs.map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}</section>)}
+            <section className="cap-g"><header><span className="cap-ico"><CapIcon d="M5 3v18M5 4h11l-2 4 2 4H5" /></span><div><b>Get started</b><small>New here, or starting a new event</small></div></header>
+              <button onClick={startTour}>Take the guided tour{voiceSupported() ? ' with voice' : ''}</button>
+              <button onClick={() => window.dispatchEvent(new Event('gc-scratch'))}>Start a new event from scratch</button></section></div></div>}
         {!showHist && items.map((it, i) => {
           if (it.type === 'user') return <div key={i} className="msg user-w"><div className="msg user">{it.text}</div>{it.ci != null && !busy && <div className="msg-acts"><button className="btn sm ghost" title="Change this message and run it again. Everything after it in the conversation is replaced." onClick={() => { setEditFrom({ i, ci: it.ci }); setInput(it.text); }}>Edit</button></div>}</div>;
           if (it.type === 'note') return <div key={i} className="cp-note">{it.text}</div>;

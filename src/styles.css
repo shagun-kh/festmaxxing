@@ -332,10 +332,10 @@ tr.guide-hl td { background: var(--brand-soft) !important; } tr.guide-hl { outli
 .think-h { display: flex; align-items: center; gap: 8px; color: var(--brand); }
 .think-ico { animation: think-spin 1.6s cubic-bezier(.6,0,.4,1) infinite; flex: none; }
 .think-verb { font-weight: 500; animation: think-in .35s ease both; }
-.think ul { list-style: none; margin: 8px 0 0; padding: 0 0 0 7px; border-left: 1px solid #ddd; display: grid; gap: 3px; }
+.think ul { list-style: none; margin: 8px 0 0; padding: 0 0 0 4px; display: grid; gap: 3px; }
 .think li { padding-left: 12px; color: #888; position: relative; animation: think-in .3s ease both; }
-.think li::before { content: '✓'; position: absolute; left: -5px; font-size: 9px; top: 3px; background: #fff; color: #999; }
-.think li.now { color: inherit; } .think li.now::before { content: ''; width: 7px; height: 7px; left: -4px; top: 6px; background: var(--brand); border-radius: 50%; animation: think-pulse 1s ease-in-out infinite; }
+.think li::before { content: '✓'; position: absolute; left: -4px; font-size: 10px; top: 2px; color: #999; }
+.think li.now { color: inherit; } .think li.now::before { content: ''; width: 7px; height: 7px; left: -3px; top: 6px; background: var(--brand); border-radius: 50% !important; animation: think-pulse 1s ease-in-out infinite; }
 @keyframes think-spin { to { transform: rotate(360deg); } }
 @keyframes think-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @keyframes think-pulse { 50% { opacity: .35; } }
@@ -347,3 +347,25 @@ tr.guide-hl td { background: var(--brand-soft) !important; } tr.guide-hl { outli
 @keyframes guide-dot { 50% { transform: scale(1.35); } }
 select.guide-hl, input.guide-hl { background: #fff7c2 !important; }
 @media (prefers-reduced-motion: reduce) { .guide-dot { animation: none; } }
+
+/* Starter prompts in categories, each with an icon. */
+.caps { display: grid; gap: 10px; margin-top: 8px; }
+.cap-g { border: 1px solid var(--line); background: #fff; }
+.cap-g header { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line-2); }
+.cap-ico { width: 28px; height: 28px; display: grid; place-items: center; background: var(--brand); color: #fff; flex: none; }
+.cap-g header b { display: block; font-weight: 500; font-size: 13px; } .cap-g header small { display: block; color: var(--muted); font-size: 11.5px; }
+.cap-g > button { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line-2); padding: 8px 12px 8px 34px; font: inherit; font-size: 12.5px; color: inherit; cursor: pointer; position: relative; }
+.cap-g > button:first-of-type { border-top: 0; }
+.cap-g > button::before { content: '→'; position: absolute; left: 14px; color: var(--brand); }
+.cap-g > button:hover { background: var(--brand-soft); color: var(--brand); }
+/* First-visit welcome. */
+.modal.welcome { position: relative; width: min(560px, 100%); padding: 32px 32px 24px; text-align: center; }
+.welcome-x { position: absolute; top: 10px; right: 10px; }
+.modal.welcome h2 { font-size: 24px; font-weight: 500; margin: 10px 0 8px; } .modal.welcome p { color: var(--muted); font-size: 14px; line-height: 1.5; margin: 0 auto 20px; max-width: 440px; }
+.welcome-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; text-align: left; }
+.welcome-opts button { border: 1px solid #000; background: #fff; padding: 16px; cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.welcome-opts button:first-child { background: var(--brand); border-color: var(--brand); color: #fff; }
+.welcome-opts b { display: block; font-weight: 500; font-size: 15px; margin-bottom: 6px; } .welcome-opts span { display: block; font-size: 12.5px; line-height: 1.45; opacity: .85; }
+.welcome-opts button:hover { outline: 2px solid var(--brand); outline-offset: 2px; }
+.welcome-skip { margin-top: 16px; background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+@media (max-width: 560px) { .welcome-opts { grid-template-columns: 1fr; } .modal.welcome { padding: 28px 18px 18px; } }

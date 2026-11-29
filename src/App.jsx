@@ -58,6 +58,9 @@ export default function App() {
   const fileRef = useRef(null); const menuRef = useRef(null);
   const [layout, setLayoutState] = useState(initialLayout); const v2 = layout === '2';
   const [tab, setTab] = useState(() => (initialLayout() === '2' ? 'brief' : 'overview'));
+  const [welcome, setWelcome] = useState(() => { try { const force = new URLSearchParams(window.location.search).has('welcome'); return force || (!navigator.webdriver && !localStorage.getItem('gc-welcome-v1')); } catch { return false; } });
+  const closeWelcome = () => { setWelcome(false); try { localStorage.setItem('gc-welcome-v1', '1'); } catch { /* storage blocked */ } };
+  useEffect(() => { if (!welcome) return undefined; const k = (e) => { if (e.key === 'Escape') closeWelcome(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [welcome]);
   const [chat, setChat] = useState(() => window.innerWidth > (initialLayout() === '2' ? 1100 : 1440));
   const [taskDraft, setTaskDraft] = useState(null); // prefilled task from a dashboard insight
   const [manageAction, setManageAction] = useState(null);
@@ -119,6 +122,16 @@ export default function App() {
       <p>This goes back to the original demo data and clears every task, data edit, plan, experiment, tracker, changed assumption and the copilot conversation saved in this browser. It cannot be undone.</p>
       <div className="row mt" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={() => setDialog(null)}>Cancel</button><button className="btn primary" onClick={async () => { setDialog(null); stopSim(); window.dispatchEvent(new Event('gc-new-chat')); await s.resetAll(); setTab(v2 ? 'brief' : 'overview'); }}>Reset everything</button></div>
     </Modal>}
+    {welcome && <div className="modal-bg" onClick={closeWelcome}><div className="modal welcome" role="dialog" aria-modal="true" aria-label="Welcome to FestMaxx" onClick={(e) => e.stopPropagation()}>
+      <button className="btn sm ghost welcome-x" onClick={closeWelcome} aria-label="Close">✕</button>
+      <svg viewBox="0 0 32 32" width="44" height="44" aria-hidden="true"><path fill="#0f5bff" d="M5 10h22v3.5a2.5 2.5 0 0 0 0 5V22H5v-3.5a2.5 2.5 0 0 0 0-5z" /></svg>
+      <h2>Welcome to FestMaxx</h2><p>First time here? This is a growth command center for one event: it tells you if you will hit the attendee goal, what is holding you back, and what to do next. Pick a way in.</p>
+      <div className="welcome-opts">
+        <button onClick={() => { closeWelcome(); setChat(true); setTimeout(() => window.dispatchEvent(new Event('gc-tour')), 350); }}><b>Take a guided tour</b><span>About two minutes. A cursor walks you through every view and explains it, with voice and subtitles.</span></button>
+        <button onClick={() => { closeWelcome(); setChat(true); setTimeout(() => document.querySelector('.cp-in textarea')?.focus(), 350); }}><b>Use the Agentic Copilot</b><span>Ask anything about the data, or describe what you want done. It shows the evidence on screen and does the work for you to confirm.</span></button>
+      </div>
+      <button className="welcome-skip" onClick={closeWelcome}>Explore on my own</button>
+    </div></div>}
     {dialog === 'scratch' && <ScratchForm today={s.today} onClose={() => setDialog(null)} onCreate={async (f) => { setDialog(null); stopSim(); window.dispatchEvent(new Event('gc-new-chat')); await s.startScratch(f); setTab(v2 ? 'brief' : 'overview'); setChat(true); setTimeout(() => ask(`I am starting from scratch. The event is ${f.name}, from ${f.start} to ${f.end}. The goal is ${f.goal} attendees with a budget of ₹${f.budget}. Guide me: ask what you need, then build my strategy day by day.`), 900); }} />}
   </>);
   const actions = (<>
