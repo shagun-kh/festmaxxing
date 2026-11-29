@@ -149,7 +149,8 @@ async function stepCore({ tab, section, row, selector, value, point, set }, id, 
     if (!cell && card && !got.point) { const pt = chartPoint(card, { value }); if (pt) { await bringIntoView(pt.el); if (id !== run) return; await moveToXY(pt.el, pt.x, pt.y); await arrive(); soften(card); got.point = pt.label; got.value = `plotted at ${pt.label}`; } }
     if (!cell && !got.value && card && scope !== card) cell = figureIn(card, value);
     if (!cell && !got.value && !got.row && !got.point) { cell = figureIn(document.querySelector('.content'), value, false); far = !!cell; }
-    if (cell) { if (!scope || far || scope === card) await bringIntoView(cell); if (id !== run) return; await moveTo(cell, 'center'); await arrive(); if (id !== run) return; soften(card); cell.classList.add('guide-val'); lit.push(cell); got.value = `${textOf(cell).slice(0, 30)}${far ? ' (elsewhere on the page)' : ''}`; }
+    if (cell) { if (!scope || far || scope === card) await bringIntoView(cell); else { const r = cell.getBoundingClientRect(); const w = cell.closest('.table-wrap')?.getBoundingClientRect(); if (w && (r.left < w.left || r.right > w.right)) { cell.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); await sleep(420); } } // a column scrolled out of the table's view
+    if (id !== run) return; await moveTo(cell, 'center'); await arrive(); if (id !== run) return; soften(card); cell.classList.add('guide-val'); lit.push(cell); got.value = `${textOf(cell).slice(0, 30)}${far ? ' (elsewhere on the page)' : ''}`; }
   }
   if (selector) { const el = document.querySelector(selector); if (el) { await moveTo(el, 'center'); await arrive(); if (id !== run) return; light(el); } }
   if (!section && !row && !selector && !value) { const h = document.querySelector('.page-h h1'); if (h) { document.querySelector('.content')?.scrollTo({ top: 0, behavior: 'smooth' }); await sleep(300); await moveTo(h); } }
