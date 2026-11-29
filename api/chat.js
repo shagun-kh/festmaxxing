@@ -1,8 +1,9 @@
-import { callModel, providerName } from '../lib/llm.js';
+import { callModel, providerName, diagnose } from '../lib/llm.js';
 
 export const config = { maxDuration: 60 };
 
 export default async function handler(req, res) {
+  if (req.method === 'GET' && (req.query?.diag || /diag=1/.test(req.url || ''))) return res.status(200).json(await diagnose());
   if (req.method === 'GET') return res.status(200).json({ provider: providerName() });
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   try {
