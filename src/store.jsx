@@ -7,7 +7,7 @@ const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
 
 const LS_KEY = 'growth-center-state-v1';
-const EMPTY = { version: 0, tasks: [], overlays: {}, settings: {}, log: [], briefs: [] };
+const EMPTY = { version: 0, tasks: [], overlays: {}, settings: {}, log: [], briefs: [], experiments: [] };
 
 // --- tiny IndexedDB helper for an uploaded workbook (too large for localStorage)
 function idb() {
@@ -134,6 +134,12 @@ export function StoreProvider({ children }) {
         for (const a of acts) done.push(a.label);
         return { briefId, done };
       },
+      saveExperiment(x) {
+        const id = x.id || `X-${Date.now().toString(36).toUpperCase()}`; const now = new Date().toISOString();
+        mutate((p) => { const cur = p.experiments || []; const row = { ...x, id, updated_at: now, created_at: x.created_at || now }; return { ...p, experiments: cur.some((e) => e.id === id) ? cur.map((e) => (e.id === id ? row : e)) : [row, ...cur] }; }, `Experiment ${x.id ? 'updated' : 'created'}: ${String(x.hypothesis).slice(0, 80)}`);
+        return id;
+      },
+      deleteExperiment(id) { mutate((p) => ({ ...p, experiments: (p.experiments || []).filter((e) => e.id !== id) }), `Experiment ${id} deleted`); },
       deleteBrief(id) { mutate((p) => ({ ...p, briefs: (p.briefs || []).filter((b) => b.id !== id) }), `Brief ${id} removed`); },
       resetEdits() { mutate((p) => ({ ...p, overlays: { ...p.overlays, [key]: {} } }), 'All data edits for this dataset were reset'); },
       resetEverything() { mutate(() => ({ ...EMPTY }), 'Workspace reset'); },

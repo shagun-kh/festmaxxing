@@ -147,13 +147,18 @@ export const TOOL_DEFS = [
     },
   },
   {
+    name: 'experiment_math',
+    description: 'Exact helper for planning experiments. Give baseline_rate and lift (both as fractions, e.g. 0.77 and 0.05) to get the sample size per arm for a two-proportion test (80% power, 5% significance, n = 16 p(1-p) / lift^2). Give impact, confidence and ease (each 1 to 10) to get an ICE score (their mean). Either or both.',
+    parameters: { type: 'object', properties: { baseline_rate: { type: 'number' }, lift: { type: 'number', description: 'Absolute lift to detect, as a fraction (0.05 = 5 points).' }, impact: { type: 'number' }, confidence: { type: 'number' }, ease: { type: 'number' } } },
+  },
+  {
     name: 'start_tour',
     description: 'Start the guided tour of the app: the on-screen pointer visits every tab and explains, in captions and out loud if the voice is on, what each part is for. Use it when the user asks how to use the app, what it can do, where to start, or for a walkthrough or demo.',
     parameters: { type: 'object', properties: {} },
   },
   {
     name: 'show_in_app',
-    description: "Drive the app's screen for the user: an on-screen pointer opens a tab, scrolls to a section and highlights it (and optionally one row in it). Use it when the user asks to see, open, go to, find, point at or highlight something, or asks where something is, and also once alongside an answer whose evidence sits in one specific section. It can also change the app's as-of date. It only navigates; it never saves data. Sections by tab. overview: Verified attendees, Registrations, Spend against budget, Attendees by campaign, Campaign signals, Open tasks, Identified funnel, Registration status, Targets vs actuals, Awareness activity, Registrations vs goal, Spend vs approved budget, Attendance at the gate. campaigns: Campaign performance, Cost per verified attendee, Share of spend vs share of outcome. diagnose: Biggest bottlenecks, Conversion matrix, Trend, What changed. decide: Scale fix or stop, Thresholds and assumptions, Budget re-allocation planner. manage: Tasks and action items, Activation briefs, Campaigns, Team workload, Activity log. data: Dataset in use, Records.",
+    description: "Drive the app's screen for the user: an on-screen pointer opens a tab, scrolls to a section and highlights it (and optionally one row in it). Use it when the user asks to see, open, go to, find, point at or highlight something, or asks where something is, and also once alongside an answer whose evidence sits in one specific section. It can also change the app's as-of date. It only navigates; it never saves data. Sections by tab. overview: Verified attendees, Registrations, Spend against budget, Metric tree, Attendees by campaign, Campaign signals, Open tasks, Identified funnel, Registration status, Targets vs actuals, Awareness activity, Registrations vs goal, Spend vs approved budget, Attendance at the gate. campaigns: Campaign performance, Cost per verified attendee, Share of spend vs share of outcome. diagnose: Biggest bottlenecks, Conversion matrix, Trend, What changed. decide: Scale fix or stop, Thresholds and assumptions, Budget re-allocation planner. manage: Tasks and action items, Experiments, Activation briefs, Campaigns, Team workload, Activity log. data: Dataset in use, Records.",
     parameters: {
       type: 'object',
       properties: {
@@ -291,6 +296,13 @@ export function executeTool(name, args = {}, ctx) {
       if (!Object.keys(changes).length) throw new Error('No changes given.');
       const id = ctx.propose({ kind: 'campaign_change', payload: { campaign_id, campaign_name: camp.campaign_name, changes, rationale: rationale || '' } });
       return { status: 'awaiting_user_confirmation', proposal_id: id, message: 'Confirmation card shown. Not saved until the user confirms.' };
+    }
+    case 'experiment_math': {
+      const out = {};
+      if (args.baseline_rate != null || args.lift != null) { const p = Number(args.baseline_rate); const d = Number(args.lift); if (!(p > 0 && p < 1) || !(d > 0 && d < 1)) throw new Error('baseline_rate and lift must be fractions between 0 and 1 (0.77 and 0.05, not 77 and 5).'); out.sample_size_per_arm = Math.ceil((16 * p * (1 - p)) / (d * d)); out.total_sample = out.sample_size_per_arm * 2; out.formula = 'n per arm = 16 x p(1-p) / lift^2, 80% power, 5% significance, two arms'; }
+      if (args.impact != null || args.confidence != null || args.ease != null) { const v = [args.impact, args.confidence, args.ease].map(Number); if (v.some((x) => !(x >= 1 && x <= 10))) throw new Error('impact, confidence and ease must each be between 1 and 10.'); out.ice_score = Math.round((v.reduce((a, b) => a + b, 0) / 3) * 100) / 100; out.ice_formula = 'mean of impact, confidence and ease'; }
+      if (!Object.keys(out).length) throw new Error('Give baseline_rate and lift, or impact, confidence and ease.');
+      return out;
     }
     case 'start_tour': {
       if (!ctx.tour) return { status: 'not_available', message: 'The tour cannot run here. Describe the tabs in words instead.' };

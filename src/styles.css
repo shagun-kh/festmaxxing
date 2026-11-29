@@ -201,3 +201,17 @@ tr.guide-hl td { background: var(--brand-soft) !important; } tr.guide-hl { outli
 .guide-cap { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 8px); max-width: min(640px, calc(100vw - 32px)); background: #000; color: #fff; padding: 12px 16px; font-size: 14px; line-height: 1.4; z-index: 89; opacity: 0; pointer-events: none; transition: opacity .2s var(--ease), transform .2s var(--ease); border-left: 3px solid var(--brand); }
 .guide-cap.on { opacity: 1; transform: translate(-50%, 0); }
 .btn.voice-on { background: var(--brand); border-color: var(--brand); color: #fff; }
+/* metric tree and experiments */
+.mtree { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 4fr); border: 1px solid #000; }
+.mt-star { background: #000; color: #fff; padding: 16px 20px; } .mt-nodes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.mt-node { padding: 16px 20px; border-left: 1px solid var(--line); position: relative; min-width: 0; }
+.mt-star span, .mt-node span { display: block; font: 300 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; } .mt-node span { color: var(--muted); } .mt-star span { color: rgba(255,255,255,.6); }
+.mt-star b, .mt-node b { display: block; font-size: 24px; font-weight: 400; margin-top: 8px; font-variant-numeric: tabular-nums; } .mt-star b { font-size: 32px; }
+.mt-star em, .mt-node em { display: block; font-style: normal; font-size: 12px; margin-top: 4px; } .mt-node em { color: var(--muted); } .mt-star em { color: rgba(255,255,255,.6); }
+.mt-node i { position: absolute; right: -9px; top: 50%; margin-top: -9px; width: 18px; height: 18px; background: #fff; border: 1px solid var(--line); font: 400 12px/16px var(--mono); text-align: center; font-style: normal; z-index: 1; color: var(--text-2); }
+.mt-calc { margin-top: 20px; } .mt-form { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 8px; } .mt-out { margin-top: 12px; font-size: 14px; } .mt-out b { font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.exps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .exp { border: 1px solid var(--line); padding: 16px; min-width: 0; }
+.exp-h { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .exp-hyp { margin: 12px 0; font-size: 14px; }
+.exp dl { margin: 0 0 12px; border-top: 1px solid var(--line-2); } .exp dl div { display: grid; grid-template-columns: 120px 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line-2); font-size: 13px; } .exp dt { color: var(--muted); font-size: 12px; } .exp dd { margin: 0; }
+.sizer { border-top: 1px solid var(--line); padding-top: 12px; } .sizer .row { align-items: flex-end; margin-top: 4px; } .sizer-out { padding-bottom: 6px; } .sizer-out b { font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) { .mtree { grid-template-columns: 1fr; } .mt-nodes { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mt-node { border-top: 1px solid var(--line); } .mt-node i { display: none; } .mt-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .exps { grid-template-columns: 1fr; } }

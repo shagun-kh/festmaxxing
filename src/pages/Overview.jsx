@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useStore } from '../store.jsx';
 import { Card, Tile, LineChart, BarChart, Chip, Signal, Segmented, ProgressList, ShareBar } from '../components/ui.jsx';
 import { nf, inr, pct, dfmt, compact, ACCENT, N } from '../format.js';
+import MetricTree from '../components/MetricTree.jsx';
 
 export function Funnel({ stages, accentLast = false }) {
   const max = Math.max(...stages.map((s) => s.value), 1);
@@ -81,6 +82,8 @@ export default function Overview({ go }) {
         <div><span>Came on both days</span><b>{pre ? '–' : nf(T.both_days)}</b><em>{pre ? 'after the event' : `${pct(T.visitors ? T.both_days / T.visitors : null, 0)} of attendees`}</em></div>
         <div><span>Open tasks</span><b>{nf(openTasks.length)}</b><em>{overdue ? `${overdue} overdue` : 'none overdue'}</em></div>
       </div>
+
+      <MetricTree />
 
       <div className="grid g21">
         <Card title="Registrations" sub={`${win === 'all' ? 'All time, by week' : `Last ${win} days`} · ${nf(winTotal)} new registrations`} right={<Segmented value={win} onChange={setWin} options={[['14', '14 days'], ['30', '30 days'], ['all', 'All time']]} />} how="Count of distinct external people whose registration was created on each day (or summed per 7-day bucket for All time), up to the selected date. The most recent bar is highlighted.">

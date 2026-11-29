@@ -78,6 +78,11 @@ React 18, Vite 6, Chart.js 4, SheetJS (xlsx parsing in the browser), Google Gemi
 - `scripts/tools-test.mjs`: every copilot tool, including a query for a field that does not exist (returns a "data cannot answer" error to the model).
 - `scripts/e2e.mjs`, `scripts/e2e2.mjs`: browser tests of all tabs, chat to task with confirmation, persistence across reload, workbook upload, record edit, daily result logging, restore original.
 
+## Metric tree and experiments
+
+- **Metric tree (Overview).** The North Star (unique verified attendees) with the inputs that produce it: people identified, identified to registered, registered to confirmed, show rate and walk-ins, all read from the loaded data. A calculator gives the confirmed registrations needed for a target: (target − expected walk-ins) ÷ show rate, what one point of show rate is worth, and a warning when the implied peak day exceeds the venue capacity you enter (capacity is not in the data).
+- **Experiments (Manage).** One card per test: hypothesis, primary metric, guardrail and limit, sample size per arm, scale and kill thresholds, decision date and status, saved with the rest of the state. The sample-size helper uses n per arm ≈ 16·p(1−p)/δ² (80% power, 5% significance). The copilot can compute the same and an ICE score through `experiment_math`.
+
 ## The copilot acts, shows and speaks
 
 - **Executes a strategy.** Describe a plan in plain words and `propose_plan` turns it into one activation brief: campaigns to create or change, budgets, owned and dated tasks, threshold changes. One Confirm saves everything (`executePlan` in `src/store.jsx`); nothing is written before that. Briefs are kept on the Manage tab.

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { Card, Modal, Field, Chip, Signal } from '../components/ui.jsx';
 import { nf, inr, dfmt, pct } from '../format.js';
+import Experiments from '../components/Experiments.jsx';
 
 const STATUS = { todo: 'To do', in_progress: 'In progress', blocked: 'Blocked', done: 'Done' };
 const PTONE = { high: 'bad', medium: 'warn', low: 'neutral' };
@@ -109,6 +110,7 @@ export default function Manage({ draft, clearDraft, action, clearAction }) {
           <tbody>{snapshot.campaigns.filter((r) => r.campaign_id).map((r) => <tr key={r.campaign_id}><td><b>{r.campaign_name}</b><div className="muted small">{r.campaign_id} · {dfmt(r.planned_start_at)} to {dfmt(r.planned_end_at)}</div></td><td>{r.channel || '–'}</td><td>{r.owner_name || '–'}</td><td><Chip tone={r.status === 'active' ? 'good' : 'neutral'}>{r.status}</Chip></td><td className="num">{r.budget_inr ? inr(r.budget_inr) : '–'}</td><td className="num">{inr(r.spend)}</td><td className="num">{r.budget_inr ? <Chip tone={r.budget_used > 1 ? 'bad' : r.budget_used > 0.9 ? 'warn' : 'neutral'}>{pct(r.budget_used, 0)}</Chip> : '–'}</td><td><Signal action={r.signal.action} /></td><td className="num">{open.filter((t) => t.campaign_id === r.campaign_id).length}</td>
             <td><button className="btn sm" onClick={() => setCampForm({ isNew: false, initial: tables.campaigns.find((c) => c.campaign_id === r.campaign_id) })}>Edit</button></td></tr>)}</tbody></table></div>
       </Card>
+      <Experiments />
       {(state.briefs || []).length > 0 && <Card title="Activation briefs" sub="Plans the copilot executed after your confirmation">
         <div className="tlist">{state.briefs.map((b) => <details key={b.id} className="brief"><summary><span className="tl-date">{dfmt(b.created_at.slice(0, 10)).slice(0, -5)}</span><b>{b.title}</b><small className="muted"> · {b.actions.length} action{b.actions.length === 1 ? '' : 's'}</small></summary>
           <p><b>Objective.</b> {b.objective}</p><p>{b.summary}</p>
