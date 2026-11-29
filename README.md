@@ -46,6 +46,22 @@ Checked against an independent pandas implementation (`scripts/reference.py`) on
 
 The browser holds the data and exposes tools to the model (`src/engine/tools.js`): `get_overview`, `get_campaign_performance`, `get_time_series`, `query_data` (filter, group, aggregate any table), `describe_data` (fields, meanings, known gaps), `run_scenario`, `calculate` (exact arithmetic), `get_tasks`, and `propose_task`, `propose_task_update`, `propose_campaign_change`. The model must call tools for every number, so answers follow the current data, edits and uploaded files included. The `propose_*` tools only render a confirmation card; nothing is written until the user clicks Confirm. Each answer has a "Data used" expander showing the exact lookups. The server function (`api/chat.js`) is a thin proxy that keeps the API key secret.
 
+## Usage limits on the copilot
+
+The copilot runs on the smallest current Claude model (Haiku), with prompt caching, and `lib/limits.js` caps usage so a public demo link cannot run up a bill:
+
+| Limit | Default | Environment variable |
+|---|---|---|
+| Questions per browser per day | 60 | `CHAT_VISITOR_DAILY` |
+| Questions per browser per 10 minutes | 15 | `CHAT_BURST_10MIN` |
+| Questions per network (IP address) per day | 200 | `CHAT_NETWORK_DAILY` |
+| Questions from everyone per day | 800 | `CHAT_SITE_DAILY` |
+| Question length | 2,000 characters | `CHAT_QUESTION_CHARS` |
+| Answer length | 2,000 tokens | `CHAT_ANSWER_TOKENS` |
+| Data lookups per question | 10 | fixed |
+
+Days change at midnight IST. A visitor who reaches a limit sees a plain message in the chat; the dashboards, uploads and edits keep working. Counters are exact when Upstash Redis is configured and per server instance otherwise.
+
 ## Run it
 
 ```bash

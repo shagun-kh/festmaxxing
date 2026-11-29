@@ -28,13 +28,15 @@ export function md(src) {
   return html;
 }
 
+const MAX_CHARS = 2000;
+function clientId() { try { let id = localStorage.getItem('gc-client-id'); if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('gc-client-id', id); } return id; } catch { return ''; } }
 const SUGGEST = ['Are we on track for the attendee target?', 'Which campaigns should we scale, fix or stop, and why?', 'Where is the biggest bottleneck in the funnel?', 'What would you do with the unspent budget?'];
 const LABEL = { task: 'New task', task_update: 'Task update', campaign_change: 'Campaign change' };
 
 export default function Copilot({ onClose, goManage }) {
   const s = useStore();
   const [items, setItems] = useState([]); // UI timeline: {type:'user'|'bot'|'proposal'|'error', ...}
-  const [busy, setBusy] = useState(false); const [status, setStatus] = useState(''); const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false); const [status, setStatus] = useState(''); const [input, setInput] = useState(''); const [left, setLeft] = useState(null);
   const convo = useRef([]); const events = useRef([]); const live = useRef(s); live.current = s; const end = useRef(); const pid = useRef(0);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [items, busy]);
 
@@ -50,16 +52,17 @@ export default function Copilot({ onClose, goManage }) {
     try {
       for (let step = 0; step < 10; step++) {
         const c = ctx(proposals);
-        const res = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ system: systemPrompt(c), messages: convo.current, tools: TOOL_DEFS }) });
+        const res = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json', 'x-client-id': clientId() }, body: JSON.stringify({ system: systemPrompt(c), messages: convo.current, tools: TOOL_DEFS }) });
         let out; try { out = await res.json(); } catch { throw new Error(`The AI service returned an unreadable response (${res.status}).`); }
-        if (!res.ok || out.error) throw new Error(out.error || `AI service error ${res.status}`);
+        if (!res.ok || out.error) { const err = new Error(out.error || `AI service error ${res.status}`); err.limit = out.limit; throw err; }
+        if (out.remaining != null) setLeft(out.remaining);
         convo.current.push({ role: 'assistant', text: out.text, toolCalls: out.toolCalls, raw: out.raw });
         if (!out.toolCalls?.length) { setItems((p) => [...p, { type: 'bot', text: out.text || '(no answer)', trace, asOf: c.asOf }, ...proposals]); return; }
         const results = [];
         for (const call of out.toolCalls) {
           setStatus(`Reading data: ${call.name.replace(/_/g, ' ')}…`);
           let result;
-          try { result = executeTool(call.name, call.args || {}, ctx(proposals)); const size = JSON.stringify(result).length; if (size > 70000) result = { error: `Result too large (${size} characters). Narrow the query with filters, group_by or a smaller limit.` }; } catch (e) { result = { error: e.message }; }
+          try { result = executeTool(call.name, call.args || {}, ctx(proposals)); const size = JSON.stringify(result).length; if (size > 40000) result = { error: `Result too large (${size} characters). Narrow the query with filters, group_by or a smaller limit.` }; } catch (e) { result = { error: e.message }; }
           trace.push({ name: call.name, args: call.args, error: result?.error, preview: JSON.stringify(result).slice(0, 1200) });
           results.push({ id: call.id, name: call.name, result });
         }
@@ -70,7 +73,7 @@ export default function Copilot({ onClose, goManage }) {
     } catch (e) {
       // roll back the unanswered turn so the conversation stays valid
       while (convo.current.length && convo.current[convo.current.length - 1].role !== 'user') convo.current.pop(); convo.current.pop();
-      setItems((p) => [...p, { type: 'error', text: e.message, retry: text }]);
+      setItems((p) => [...p, { type: 'error', text: e.message, retry: e.limit ? null : text }]);
     } finally { setBusy(false); setStatus(''); }
   }
 
@@ -96,7 +99,7 @@ export default function Copilot({ onClose, goManage }) {
         {!items.length && <div><p className="muted small mb">Every answer is computed from the loaded data, lists the lookups behind it, and says so when the data can't answer.</p><div className="chips">{SUGGEST.map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}</div></div>}
         {items.map((it, i) => {
           if (it.type === 'user') return <div key={i} className="msg user">{it.text}</div>;
-          if (it.type === 'error') return <div key={i} className="err">{it.text} <button className="btn sm" onClick={() => send(it.retry)}>Retry</button></div>;
+          if (it.type === 'error') return <div key={i} className="err">{it.text}{it.retry && <> <button className="btn sm" onClick={() => send(it.retry)}>Retry</button></>}</div>;
           if (it.type === 'bot') return (<div key={i} className="msg bot"><div dangerouslySetInnerHTML={{ __html: md(it.text) }} />
             {it.trace?.length > 0 && <details className="trace"><summary>Data used: {it.trace.length} lookup{it.trace.length > 1 ? 's' : ''} ({[...new Set(it.trace.map((t) => t.name))].join(', ')})</summary>{it.trace.map((t, j) => <pre key={j}>{t.name}({JSON.stringify(t.args)}){'\n'}→ {t.preview}{t.preview.length >= 1200 ? '…' : ''}</pre>)}</details>}</div>);
           const p = it.payload;
@@ -107,10 +110,11 @@ export default function Copilot({ onClose, goManage }) {
           </div>);
         })}
         {busy && <div className="muted small">{status}</div>}
+        {!busy && left != null && left <= 10 && <div className="muted small">{left > 0 ? `${left} copilot question${left === 1 ? '' : 's'} left today on this demo` : 'That was your last copilot question for today on this demo'}</div>}
         <div ref={end} />
       </div>
       <form className="cp-in" onSubmit={(e) => { e.preventDefault(); send(input); }}>
-        <textarea value={input} placeholder="Ask about this data" onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input); } }} aria-label="Message the copilot" />
+        <textarea value={input} maxLength={MAX_CHARS} placeholder="Ask about this data" onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input); } }} aria-label="Message the copilot" />
         <button className="btn primary" disabled={busy || !input.trim()}>Send</button>
       </form>
     </aside>
