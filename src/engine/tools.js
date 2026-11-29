@@ -170,7 +170,7 @@ export function executeTool(name, args = {}, ctx) {
       const s = snap();
       let rows = s.campaigns;
       if (args.campaign_ids?.length) rows = rows.filter((r) => args.campaign_ids.includes(r.campaign_id));
-      return round({ as_of: s.asOf, phase: s.phase, campaigns: rows, portfolio: { spend: s.totals.spend, blended_cost_per_attendee: s.totals.blended_cost_per_attendee, blended_cost_per_expected_attendee: s.totals.blended_cost_per_expected_attendee, show_rate: s.totals.show_rate }, bottlenecks_ranked: s.bottlenecks.slice(0, 12), owners: s.owners, thresholds_in_use: s.settings, notes: ['cost_per_expected_attendee uses the assumed show rate before the event and actual attendees after it.', 'shortfall_vs_avg = people lost at that stage compared with converting at the portfolio-average rate.'] });
+      return round({ as_of: s.asOf, phase: s.phase, campaigns: rows, portfolio: { campaign_attributed_attendees: s.phase === 'pre_event' ? null : s.totals.registered_visitors, unattributed_walk_in_attendees: s.totals.walk_in_visitors, total_verified_attendees_including_walk_ins: s.totals.visitors, registrations: s.totals.registrations, confirmed: s.totals.status.confirmed, spend: s.totals.spend, blended_cost_per_attendee: s.totals.blended_cost_per_attendee, blended_cost_per_expected_attendee: s.totals.blended_cost_per_expected_attendee, show_rate: s.totals.show_rate }, bottlenecks_ranked: s.bottlenecks.slice(0, 12), owners: s.owners, thresholds_in_use: s.settings, notes: ['cost_per_expected_attendee uses the assumed show rate before the event and actual attendees after it.', 'shortfall_vs_avg = people lost at that stage compared with converting at the portfolio-average rate.'] });
     }
     case 'get_time_series': {
       const se = computeSeries(ctx.tables, args.campaign_id || null);
@@ -249,7 +249,9 @@ RULES
 5. Recommendations must say what to scale, fix, or stop, and cite the supporting metrics and the thresholds used.
 6. To create or change tasks or campaigns, call the propose_* tools. They only show a confirmation card; nothing is saved until the user clicks Confirm. Say that the proposal is waiting for their confirmation. Only propose when the user asks for an action or agrees to your offer.
 7. Anonymous counts (impressions, clicks, reach, sessions, anonymous registration starts) are not unique people. Do not present summed reach as people reached.
-8. Be concise and specific. Use short paragraphs or compact bullet lists and small markdown tables for comparisons. Format money as ₹ with Indian digit grouping and rates as percentages with one decimal.
+8. Be concise: aim for under 180 words unless the user asks for detail. Use short paragraphs, compact bullets, and at most one small markdown table (max 5 columns) when comparing. Plain text only: no LaTeX, no $ math, no horizontal rules, no headings larger than bold text. Format money as ₹ with Indian digit grouping (₹2,74,000) and rates as percentages with one decimal.
+9. Total verified attendees = campaign-attributed registered attendees + unattributed walk-ins. Keep these apart and label which one you quote.
+10. If a question is ambiguous (for example "the second one"), state the interpretation you chose in one clause and answer it; do not answer several interpretations at length.
 
 ANSWER SHAPE (for analytical questions)
 - Answer first, in one or two sentences.

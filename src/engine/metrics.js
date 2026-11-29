@@ -412,6 +412,7 @@ export function runScenario(snap, changes = {}, opts = {}) {
   if (capped) totalNew = capacity;
   return {
     assumptions: { elasticity, showRate, walkIns, capacity, note: 'Projected attendees per campaign = baseline × (new spend / old spend)^elasticity. Elasticity and capacity are ASSUMPTIONS, not observed in the data.' },
+    cost_per_attendee: (() => { const bs = rows.reduce((a, r) => a + r.base_spend, 0); const ns = rows.reduce((a, r) => a + r.new_spend, 0); const bc = rows.reduce((a, r) => a + r.base_attendees, 0); const nc = rows.reduce((a, r) => a + r.projected_attendees, 0); return { definition: 'Like-for-like: spend / campaign-attributed attendees (walk-ins excluded), matching the dashboard figure.', baseline: safeDiv(bs, bc), projected: safeDiv(ns, nc), baseline_including_walk_ins: safeDiv(bs, bc + walkIns), projected_including_walk_ins: safeDiv(ns, nc + walkIns) }; })(),
     rows, total_spend: rows.reduce((a, r) => a + r.new_spend, 0), base_spend: rows.reduce((a, r) => a + r.base_spend, 0), total_base_attendees: totalBase, total_projected_attendees: totalNew, capped,
   };
 }
