@@ -132,8 +132,10 @@ async function stepCore({ tab, section, row, selector, value, point, set }, id, 
     let hit = best([...pool.querySelectorAll(ROWS)], row, (el) => el.textContent.slice(0, 400));
     if (hit) { await bringIntoView(hit); if (id !== run) return; await moveTo(hit); await arrive(); if (id !== run) return; soften(card); light(hit); scope = hit; got.row = hit.textContent.trim().slice(0, 60); }
     else if (card) { // not a row here: it may be a filter on this section (a campaign picker) or a bar on its chart
+      const inp = best(controlsIn(card).filter((el) => el.tagName !== 'SELECT'), row, labelOf);
+      if (inp) { await bringIntoView(inp); if (id !== run) return; await moveTo(inp, 'center'); await arrive(); if (id !== run) return; soften(card); light(inp); got.row = `input: ${labelOf(inp)}`; if (value) { got.value = `input shows ${inp.value}`; value = ''; } }
       const sel = [...card.querySelectorAll('select')].map((el) => ({ el, o: best([...el.options], row, (x) => x.textContent) })).find((x) => x.o);
-      if (sel) { await moveTo(sel.el, 'center'); if (id !== run) return; await click(); setNative(sel.el, sel.o.value); light(sel.el); got.row = `filter: ${sel.o.textContent.trim()}`; await sleep(400); }
+      if (inp) { /* done */ } else if (sel) { await moveTo(sel.el, 'center'); if (id !== run) return; await click(); setNative(sel.el, sel.o.value); light(sel.el); got.row = `filter: ${sel.o.textContent.trim()}`; await sleep(400); }
       else if (!point) point = row;
     }
   }
