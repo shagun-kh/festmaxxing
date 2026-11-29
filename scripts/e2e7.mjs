@@ -3,7 +3,7 @@ import { createRequire } from 'module'; const { chromium } = createRequire('/')(
 const base = process.argv[2] || 'http://localhost:3000';
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1600, height: 1000 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
 await p.goto(base); await p.waitForSelector('.story');
-console.log('default layout v2:', await p.locator('.app.v2').count() === 1, '| tab:', (await p.textContent('.tab.on')).trim(), '| chat docked left:', await p.evaluate(() => document.querySelector('.copilot').getBoundingClientRect().left === 0));
+console.log('default layout v2:', await p.locator('.app.v2').count() === 1, '| tab:', (await p.textContent('.tab.on')).trim(), '| chat docked right:', await p.evaluate(() => Math.round(document.querySelector('.copilot').getBoundingClientRect().right) === innerWidth));
 console.log('headline:', await p.textContent('.st-lead'));
 console.log('problems:', await p.locator('.st-list li').count());
 await p.click('.st-list li:first-child .btn:text-is("Ask why")'); await p.waitForSelector('.msg.bot'); console.log('ask why sent:', (await p.textContent('.msg.user')).slice(0, 60));

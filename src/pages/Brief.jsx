@@ -46,27 +46,30 @@ export default function Brief({ go, openTask }) {
         </div>; })}</div>
       </Card>}
       <Card title="Will we hit the goal?" how={pre ? s.projection.note + ' Confirmed needed = (goal − assumed walk-ins) ÷ assumed show rate.' : 'Attendees = distinct external people with an admitted and verified check-in. Confirmed needed = (goal − walk-ins) ÷ show rate.'}>
-        <p className="st-lead">{headline}</p>
-        <div className="kpis st-kpis">
-          <div className="ticket">
-            <div className="tk-main">
-              <div className="tile-l">{pre ? 'Projected attendees' : 'Verified attendees'}</div>
-              <div className="tk-v">{nf(value)}{goal && <span> of {nf(goal.target)} goal</span>}</div>
-              {goal && <div className="meter"><div className={`meter-f ${tone}`} style={{ width: `${Math.min(100, share * 100)}%` }} /></div>}
-              <div className="tile-n">{goal ? `${pct(share, 0)} of goal` : 'No goal in force'}</div>
+        <div className="kpis st-goal">
+          <div className="st-goal-l">
+            <p className="st-lead">{headline}</p>
+            <div className="ticket">
+              <div className="tk-main">
+                <div className="tile-l">{pre ? 'Projected attendees' : 'Verified attendees'}</div>
+                <div className="tk-v">{nf(value)}{goal && <span> of {nf(goal.target)} goal</span>}</div>
+                {goal && <div className="meter"><div className={`meter-f ${tone}`} style={{ width: `${Math.min(100, share * 100)}%` }} /></div>}
+                <div className="tile-n">{goal ? `${pct(share, 0)} of goal` : 'No goal in force'}</div>
+              </div>
+              <div className="tk-perf" aria-hidden="true" />
+              <dl className="tk-stub">
+                <div><dt>Confirmed now</dt><dd>{nf(T.status.confirmed)}</dd></div>
+                <div><dt>Confirmed needed</dt><dd>{needed == null ? '–' : nf(needed)}</dd></div>
+                <div><dt>{pre ? 'Assumed show rate' : 'Show rate'}</dt><dd>{pct(showRate, 0)}</dd></div>
+              </dl>
             </div>
-            <div className="tk-perf" aria-hidden="true" />
-            <dl className="tk-stub">
-              <div><dt>Confirmed now</dt><dd>{nf(T.status.confirmed)}</dd></div>
-              <div><dt>Confirmed needed</dt><dd>{needed == null ? '–' : nf(needed)}</dd></div>
-              <div><dt>{pre ? 'Assumed show rate' : 'Show rate'}</dt><dd>{pct(showRate, 0)}</dd></div>
-            </dl>
+    <div className="row"><button className="btn sm" onClick={() => ask(pre ? 'Are we on track for the attendee goal, and what would close the gap?' : 'Why did we miss or hit the attendee goal? Break the gap down.')}>Ask the Agentic Copilot</button><button className="btn sm ghost" onClick={() => go('overview')}>All metrics</button></div>
           </div>
-          <div className="st-chart"><LineChart height={170} labels={labels} datasets={[{ label: 'Confirmed', data: series.cum.confirmed.slice(0, n) }, { label: 'Registered', data: series.cum.registrations.slice(0, n) }, { label: 'Registration goal', data: series.targetOnDay.slice(0, n).map((t) => t?.registration_goal ?? null), borderColor: N[2], backgroundColor: N[2], borderDash: [5, 4], stepped: true }]} /></div>
+          <div className="st-chart"><LineChart height={220} labels={labels} datasets={[{ label: 'Confirmed', data: series.cum.confirmed.slice(0, n) }, { label: 'Registered', data: series.cum.registrations.slice(0, n) }, { label: 'Registration goal', data: series.targetOnDay.slice(0, n).map((t) => t?.registration_goal ?? null), borderColor: N[2], backgroundColor: N[2], borderDash: [5, 4], stepped: true }]} /></div>
         </div>
-        <div className="row mt"><button className="btn sm" onClick={() => ask(pre ? 'Are we on track for the attendee goal, and what would close the gap?' : 'Why did we miss or hit the attendee goal? Break the gap down.')}>Ask the Agentic Copilot</button><button className="btn sm ghost" onClick={() => go('overview')}>All metrics</button></div>
       </Card>
 
+      <div className="st-two">
       <Card title="What is holding us back?" sub={problems.length ? `The ${problems.length === 1 ? 'one thing' : `${problems.length} things`} costing the most attendees, from the data` : ''}>
         {!problems.length && <p className="muted small">No campaign is flagged Fix or Stop, and no funnel stage is materially below the portfolio average.</p>}
         <ol className="st-list">{problems.map((p, i) => <li key={p.key}>
@@ -86,6 +89,7 @@ export default function Brief({ go, openTask }) {
         <button className="btn primary mt" onClick={() => ask(plan)}>Have the Agentic Copilot set this up</button>
         <p className="sub">It drafts one brief with every change. Nothing is saved until you confirm.</p>
       </Card>
+      </div>
     </div>
   );
 }

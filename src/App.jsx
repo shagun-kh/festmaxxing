@@ -167,12 +167,12 @@ export default function App() {
         {actions}
       </div>
       <div className="v2-body">
-        {copilot}
-        {chat && <div className="scrim v2-scrim" onClick={() => setChat(false)} />}
         <div className="main">
           <nav className="tabs" aria-label="Views">{tabBtn(TABS[0])}<span className="tabs-l">Detail</span>{TABS.slice(1).map(tabBtn)}</nav>
           {pages}
         </div>
+        {chat && <div className="scrim v2-scrim" onClick={() => setChat(false)} />}
+        {copilot}
       </div>
       {dialogs}
       {s.toast && <div className="toast">{s.toast}</div>}
