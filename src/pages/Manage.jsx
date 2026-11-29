@@ -109,6 +109,15 @@ export default function Manage({ draft, clearDraft, action, clearAction }) {
           <tbody>{snapshot.campaigns.filter((r) => r.campaign_id).map((r) => <tr key={r.campaign_id}><td><b>{r.campaign_name}</b><div className="muted small">{r.campaign_id} · {dfmt(r.planned_start_at)} to {dfmt(r.planned_end_at)}</div></td><td>{r.channel || '–'}</td><td>{r.owner_name || '–'}</td><td><Chip tone={r.status === 'active' ? 'good' : 'neutral'}>{r.status}</Chip></td><td className="num">{r.budget_inr ? inr(r.budget_inr) : '–'}</td><td className="num">{inr(r.spend)}</td><td className="num">{r.budget_inr ? <Chip tone={r.budget_used > 1 ? 'bad' : r.budget_used > 0.9 ? 'warn' : 'neutral'}>{pct(r.budget_used, 0)}</Chip> : '–'}</td><td><Signal action={r.signal.action} /></td><td className="num">{open.filter((t) => t.campaign_id === r.campaign_id).length}</td>
             <td><button className="btn sm" onClick={() => setCampForm({ isNew: false, initial: tables.campaigns.find((c) => c.campaign_id === r.campaign_id) })}>Edit</button></td></tr>)}</tbody></table></div>
       </Card>
+      {(state.briefs || []).length > 0 && <Card title="Activation briefs" sub="Plans the copilot executed after your confirmation">
+        <div className="tlist">{state.briefs.map((b) => <details key={b.id} className="brief"><summary><span className="tl-date">{dfmt(b.created_at.slice(0, 10)).slice(0, -5)}</span><b>{b.title}</b><small className="muted"> · {b.actions.length} action{b.actions.length === 1 ? '' : 's'}</small></summary>
+          <p><b>Objective.</b> {b.objective}</p><p>{b.summary}</p>
+          {b.success_metrics?.length > 0 && <ul>{b.success_metrics.map((x, k) => <li key={k}>{x}</li>)}</ul>}
+          <ol>{b.actions.map((a, k) => <li key={k}><b>{a.label}</b>{a.detail ? ` · ${a.detail}` : ''}</li>)}</ol>
+          {b.risks?.length > 0 && <p className="muted">Risks: {b.risks.join(' ')}</p>}
+          <button className="btn sm danger" onClick={() => s.deleteBrief(b.id)}>Remove brief</button>
+        </details>)}</div>
+      </Card>}
       <div className="grid g2">
         <Card how={"Sums each owner\u2019s campaigns from the campaign table; open and overdue tasks are counted from the task list (overdue = due date before today and not done)."} title="Team workload" sub="Results and open work by owner">
           <table className="tbl"><thead><tr><th>Owner</th><th>Campaigns</th><th className="num">Spend</th><th className="num">{snapshot.phase === 'pre_event' ? 'Confirmed' : 'Attendees'}</th><th className="num">Open tasks</th><th className="num">Overdue</th></tr></thead>

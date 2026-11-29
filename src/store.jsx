@@ -7,7 +7,7 @@ const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
 
 const LS_KEY = 'growth-center-state-v1';
-const EMPTY = { version: 0, tasks: [], overlays: {}, settings: {}, log: [] };
+const EMPTY = { version: 0, tasks: [], overlays: {}, settings: {}, log: [], briefs: [] };
 
 // --- tiny IndexedDB helper for an uploaded workbook (too large for localStorage)
 function idb() {
@@ -115,6 +115,26 @@ export function StoreProvider({ children }) {
       updateTask(id, changes) { mutate((p) => ({ ...p, tasks: p.tasks.map((t) => (t.id === id ? { ...t, ...changes, updated_at: new Date().toISOString() } : t)) }), `Task ${id} updated: ${Object.entries(changes).map(([k, v]) => `${k}=${v}`).join(', ')}`); },
       deleteTask(id) { mutate((p) => ({ ...p, tasks: p.tasks.filter((t) => t.id !== id) }), `Task ${id} deleted`); },
       setSettings(changes) { mutate((p) => ({ ...p, settings: { ...p.settings, ...changes } }), `Thresholds / assumptions updated: ${Object.entries(changes).map(([k, v]) => `${k}=${v}`).join(', ')}`); },
+      // Executes a confirmed copilot plan in one saved change: campaigns, tasks, thresholds and the brief itself.
+      executePlan(plan) {
+        const acts = plan.actions.filter((a) => a.on !== false); const stamp = Date.now().toString(36).toUpperCase(); const now = new Date().toISOString();
+        const briefId = `B-${stamp}`; let n = 0; const done = [];
+        mutate((p) => {
+          let next = p;
+          for (const a of acts) {
+            if (a.type === 'create_campaign') next = setOverlay(next, `campaigns|${a.row.campaign_id}`, a.row);
+            if (a.type === 'update_campaign') { const cur = (next.overlays?.[key] || {})[`campaigns|${a.campaign_id}`] || tables.campaigns.find((c) => c.campaign_id === a.campaign_id); next = setOverlay(next, `campaigns|${a.campaign_id}`, { ...cur, ...a.changes }); }
+            if (a.type === 'create_task') next = { ...next, tasks: [{ id: `T-${stamp}-${++n}`, ...a.task, source: 'copilot', brief_id: briefId, created_at: now }, ...next.tasks] };
+            if (a.type === 'update_task') next = { ...next, tasks: next.tasks.map((t) => (t.id === a.task_id ? { ...t, ...a.changes, updated_at: now } : t)) };
+            if (a.type === 'update_settings') next = { ...next, settings: { ...next.settings, ...a.changes } };
+          }
+          const brief = { id: briefId, created_at: now, title: plan.title, objective: plan.objective, summary: plan.summary, success_metrics: plan.success_metrics, assumptions: plan.assumptions, risks: plan.risks, actions: acts.map((a) => ({ type: a.type, label: a.label, detail: a.detail })) };
+          return { ...next, briefs: [brief, ...(next.briefs || [])] };
+        }, `Copilot plan executed: ${plan.title} (${acts.length} action${acts.length === 1 ? '' : 's'}: ${acts.map((a) => a.label).join('; ')})`);
+        for (const a of acts) done.push(a.label);
+        return { briefId, done };
+      },
+      deleteBrief(id) { mutate((p) => ({ ...p, briefs: (p.briefs || []).filter((b) => b.id !== id) }), `Brief ${id} removed`); },
       resetEdits() { mutate((p) => ({ ...p, overlays: { ...p.overlays, [key]: {} } }), 'All data edits for this dataset were reset'); },
       resetEverything() { mutate(() => ({ ...EMPTY }), 'Workspace reset'); },
       async uploadWorkbook(file) {

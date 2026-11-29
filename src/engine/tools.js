@@ -1,6 +1,6 @@
 // Tools the copilot can call. Every tool computes from the live application
 // state (current dataset + saved edits + tasks), so answers follow the data.
-import { computeSnapshot, computeSeries, runScenario, datasetInfo, addDays } from './metrics.js';
+import { computeSnapshot, computeSeries, runScenario, datasetInfo, addDays, DEFAULT_SETTINGS } from './metrics.js';
 import { queryData, calculate, PRIMARY_DATE } from './query.js';
 import { TABLES } from './load.js';
 
@@ -105,6 +105,46 @@ export const TOOL_DEFS = [
     name: 'propose_campaign_change',
     description: 'Propose a change to a campaign record in the management tool (status active/paused/stopped, budget_inr, owner_name). Requires user confirmation before it is saved.',
     parameters: { type: 'object', properties: { campaign_id: { type: 'string' }, status: { type: 'string', enum: ['active', 'paused', 'stopped'] }, budget_inr: { type: 'number' }, owner_name: { type: 'string' }, rationale: { type: 'string' } }, required: ['campaign_id', 'rationale'] },
+  },
+  {
+    name: 'propose_plan',
+    description: 'Turn a strategy or plan the user describes into an activation: a short brief plus every concrete change needed to execute it in this app (new campaigns, campaign budget/status/owner changes, tasks with owners and deadlines, threshold or assumption changes). Shows ONE confirmation card; when the user clicks Confirm all actions are saved together and the analytics update. Use this instead of listing steps whenever the user wants a plan set up, activated or executed. Call it once with all actions.',
+    parameters: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'Short name of the activation.' },
+        objective: { type: 'string', description: 'One sentence: the outcome and the number it should move.' },
+        summary: { type: 'string', description: 'The brief in 2 to 4 sentences: what will be done and why, citing retrieved numbers.' },
+        success_metrics: { type: 'array', items: { type: 'string' }, description: 'Measurable targets with thresholds and dates.' },
+        assumptions: { type: 'array', items: { type: 'string' }, description: 'Anything you assumed or filled in that the user did not state.' },
+        risks: { type: 'array', items: { type: 'string' }, description: 'Where the plan conflicts with the data, or what could go wrong.' },
+        actions: {
+          type: 'array',
+          description: 'Concrete changes, in execution order.',
+          items: {
+            type: 'object',
+            properties: {
+              type: { type: 'string', enum: ['create_campaign', 'update_campaign', 'create_task', 'update_task', 'update_settings'] },
+              campaign_id: { type: 'string', description: 'Existing campaign id (update_campaign, or the campaign a task belongs to). For a task on a campaign created in this same plan, give that campaign_name here instead.' },
+              campaign_name: { type: 'string', description: 'create_campaign: name of the new campaign.' },
+              channel: { type: 'string' }, target_audience: { type: 'string' }, campaign_objective: { type: 'string' },
+              owner_name: { type: 'string', description: 'Use an existing owner unless the user names someone else.' },
+              status: { type: 'string', description: 'Campaign: active, paused or stopped. Task: todo, in_progress, blocked or done.' },
+              budget_inr: { type: 'number', description: 'Campaign budget after this action (the new total, not the change).' },
+              planned_start_at: { type: 'string', description: 'YYYY-MM-DD' }, planned_end_at: { type: 'string', description: 'YYYY-MM-DD' },
+              task_id: { type: 'string', description: 'update_task only.' },
+              title: { type: 'string', description: 'create_task: what must be done, starting with a verb.' },
+              description: { type: 'string' }, due_date: { type: 'string', description: 'YYYY-MM-DD' }, priority: { type: 'string', enum: ['high', 'medium', 'low'] },
+              success_metric: { type: 'string' },
+              settings: { type: 'object', description: 'update_settings: threshold or assumption keys from get_overview settings with new numeric values.' },
+              rationale: { type: 'string', description: 'Why this action, with the evidence.' },
+            },
+            required: ['type'],
+          },
+        },
+      },
+      required: ['title', 'objective', 'summary', 'actions'],
+    },
   },
 ];
 
@@ -233,6 +273,64 @@ export function executeTool(name, args = {}, ctx) {
       const id = ctx.propose({ kind: 'campaign_change', payload: { campaign_id, campaign_name: camp.campaign_name, changes, rationale: rationale || '' } });
       return { status: 'awaiting_user_confirmation', proposal_id: id, message: 'Confirmation card shown. Not saved until the user confirms.' };
     }
+    case 'propose_plan': {
+      const camps = ctx.tables.campaigns; const acts = Array.isArray(args.actions) ? args.actions : [];
+      if (!acts.length) throw new Error('A plan needs at least one action.');
+      if (acts.length > 25) throw new Error('Too many actions (max 25). Merge or prioritise.');
+      const valid = `Valid campaign ids: ${camps.map((c) => `${c.campaign_id}=${c.campaign_name}`).join(', ')}`;
+      const used = new Set(camps.map((c) => String(c.campaign_id))); let n = camps.length + 1;
+      const nextId = () => { let id; do { id = `C${String(n).padStart(2, '0')}`; n++; } while (used.has(id)); used.add(id); return id; };
+      const created = new Map(); // lower-case name -> new id
+      const ownerId = (name) => camps.find((c) => c.owner_name === name)?.owner_id || null;
+      const day = (d, f) => { if (!d) return null; if (!/^\d{4}-\d{2}-\d{2}/.test(String(d))) throw new Error(`${f} must be YYYY-MM-DD, got "${d}".`); return String(d).slice(0, 10); };
+      const money = (v, f) => { if (v == null || v === '') return undefined; const x = Number(v); if (!Number.isFinite(x) || x < 0) throw new Error(`${f} must be a non-negative number.`); return Math.round(x); };
+      const out = [];
+      for (const a of acts) if (a.type === 'create_campaign') { // first pass so tasks can refer to new campaigns in any order
+        if (!String(a.campaign_name || '').trim()) throw new Error('create_campaign needs campaign_name.');
+        if (camps.some((c) => String(c.campaign_name).toLowerCase() === a.campaign_name.toLowerCase())) throw new Error(`A campaign named "${a.campaign_name}" already exists. Use update_campaign with its id.`);
+        created.set(a.campaign_name.toLowerCase(), nextId());
+      }
+      const resolve = (ref) => { if (!ref) return null; const c = camps.find((x) => String(x.campaign_id) === String(ref)) || camps.find((x) => String(x.campaign_name).toLowerCase() === String(ref).toLowerCase()); if (c) return { id: c.campaign_id, name: c.campaign_name, owner: c.owner_name }; const nid = created.get(String(ref).toLowerCase()); if (nid) return { id: nid, name: ref, owner: acts.find((x) => x.type === 'create_campaign' && x.campaign_name.toLowerCase() === String(ref).toLowerCase())?.owner_name || null }; throw new Error(`Campaign "${ref}" does not exist and is not created in this plan. ${valid}`); };
+      for (const a of acts) {
+        const why = a.rationale || '';
+        if (a.type === 'create_campaign') {
+          const row = { campaign_id: created.get(a.campaign_name.toLowerCase()), campaign_name: a.campaign_name.trim(), channel: a.channel || '', target_audience: a.target_audience || '', objective: a.campaign_objective || '', owner_name: a.owner_name || '', owner_id: ownerId(a.owner_name), status: ['active', 'paused', 'stopped'].includes(a.status) ? a.status : 'active', budget_inr: money(a.budget_inr, 'budget_inr') ?? null, planned_start_at: day(a.planned_start_at, 'planned_start_at') || ctx.today, planned_end_at: day(a.planned_end_at, 'planned_end_at'), notes: `Created by copilot plan "${args.title}"`, created_at: ctx.today };
+          out.push({ type: a.type, label: `Create campaign "${row.campaign_name}"`, detail: [row.channel && `channel ${row.channel}`, row.owner_name && `owner ${row.owner_name}`, row.budget_inr != null && `budget ₹${row.budget_inr.toLocaleString('en-IN')}`, row.planned_end_at && `until ${row.planned_end_at}`].filter(Boolean).join(' · '), why, row });
+        } else if (a.type === 'update_campaign') {
+          const c = resolve(a.campaign_id || a.campaign_name); if (!c || created.has(String(c.name).toLowerCase())) throw new Error(`update_campaign needs an existing campaign_id. ${valid}`);
+          const cur = camps.find((x) => x.campaign_id === c.id); const changes = {};
+          if (a.status) { if (!['active', 'paused', 'stopped'].includes(a.status)) throw new Error('Campaign status must be active, paused or stopped.'); changes.status = a.status; }
+          const b = money(a.budget_inr, 'budget_inr'); if (b !== undefined) changes.budget_inr = b;
+          if (a.owner_name) { changes.owner_name = a.owner_name; changes.owner_id = ownerId(a.owner_name) || cur.owner_id || null; }
+          if (a.planned_end_at) changes.planned_end_at = day(a.planned_end_at, 'planned_end_at');
+          if (a.planned_start_at) changes.planned_start_at = day(a.planned_start_at, 'planned_start_at');
+          if (!Object.keys(changes).length) throw new Error(`update_campaign for ${c.id} has no changes (status, budget_inr, owner_name, planned dates).`);
+          const show = Object.entries(changes).filter(([k]) => k !== 'owner_id').map(([k, v]) => (k === 'budget_inr' ? `budget ${cur.budget_inr != null ? `₹${Number(cur.budget_inr).toLocaleString('en-IN')}` : 'not set'} → ₹${v.toLocaleString('en-IN')}` : `${k.replace(/_/g, ' ')} ${cur[k] ?? (k === 'status' ? 'active' : 'not set')} → ${v}`)).join(' · ');
+          out.push({ type: a.type, label: `Update ${c.name}`, detail: show, why, campaign_id: c.id, changes });
+        } else if (a.type === 'create_task') {
+          if (!String(a.title || '').trim()) throw new Error('create_task needs a title.');
+          const c = resolve(a.campaign_id || (a.campaign_name && (created.has(a.campaign_name.toLowerCase()) || camps.some((x) => String(x.campaign_name).toLowerCase() === a.campaign_name.toLowerCase())) ? a.campaign_name : null));
+          const task = { title: a.title.trim(), description: a.description || '', owner_name: a.owner_name || c?.owner || '', campaign_id: c?.id || '', due_date: day(a.due_date, 'due_date') || addDays(ctx.today, 7), status: 'todo', priority: ['high', 'medium', 'low'].includes(a.priority) ? a.priority : 'medium', rationale: why, success_metric: a.success_metric || '' };
+          out.push({ type: a.type, label: `Task: ${task.title}`, detail: [task.owner_name || 'unassigned', `due ${task.due_date}`, `${task.priority} priority`, c && c.name].filter(Boolean).join(' · '), why, task });
+        } else if (a.type === 'update_task') {
+          const t = ctx.tasks.find((x) => x.id === a.task_id); if (!t) throw new Error(`Task "${a.task_id}" not found. Use get_tasks to list ids.`);
+          const changes = {}; if (a.status) { if (!['todo', 'in_progress', 'blocked', 'done'].includes(a.status)) throw new Error('Task status must be todo, in_progress, blocked or done.'); changes.status = a.status; }
+          if (a.owner_name) changes.owner_name = a.owner_name; if (a.due_date) changes.due_date = day(a.due_date, 'due_date'); if (a.priority) changes.priority = a.priority;
+          if (!Object.keys(changes).length) throw new Error(`update_task ${a.task_id} has no changes.`);
+          out.push({ type: a.type, label: `Update task: ${t.title}`, detail: Object.entries(changes).map(([k, v]) => `${k.replace(/_/g, ' ')} → ${v}`).join(' · '), why, task_id: t.id, changes });
+        } else if (a.type === 'update_settings') {
+          const changes = {}; for (const [k, v] of Object.entries(a.settings || {})) { if (!(k in DEFAULT_SETTINGS)) throw new Error(`Unknown setting "${k}". Valid: ${Object.keys(DEFAULT_SETTINGS).join(', ')}`); const x = Number(v); if (!Number.isFinite(x) || x < 0) throw new Error(`Setting ${k} must be a non-negative number.`); changes[k] = x; }
+          if (!Object.keys(changes).length) throw new Error('update_settings needs a settings object.');
+          out.push({ type: a.type, label: 'Change thresholds or assumptions', detail: Object.entries(changes).map(([k, v]) => `${k} ${ctx.settings?.[k] ?? DEFAULT_SETTINGS[k]} → ${v}`).join(' · '), why, changes });
+        } else throw new Error(`Unknown action type "${a.type}".`);
+      }
+      // Budget picture after the plan, so the model can warn if it exceeds the approved budget.
+      const after = new Map(camps.map((c) => [c.campaign_id, Number(c.budget_inr) || 0]));
+      for (const o of out) { if (o.type === 'create_campaign') after.set(o.row.campaign_id, o.row.budget_inr || 0); if (o.type === 'update_campaign' && o.changes.budget_inr != null) after.set(o.campaign_id, o.changes.budget_inr); }
+      const list = (v) => (Array.isArray(v) ? v.filter(Boolean).map(String) : v ? [String(v)] : []);
+      const id = ctx.propose({ kind: 'plan', payload: { title: args.title, objective: args.objective || '', summary: args.summary || '', success_metrics: list(args.success_metrics), assumptions: list(args.assumptions), risks: list(args.risks), actions: out.map((o) => ({ ...o, on: true })) } });
+      return { status: 'awaiting_user_confirmation', proposal_id: id, actions_prepared: out.length, by_type: out.reduce((m, o) => ((m[o.type] = (m[o.type] || 0) + 1), m), {}), total_campaign_budget_before_inr: camps.reduce((x, c) => x + (Number(c.budget_inr) || 0), 0), total_campaign_budget_after_inr: [...after.values()].reduce((x, y) => x + y, 0), new_campaign_ids: Object.fromEntries(created), message: 'One confirmation card with the brief and all actions is now shown. NOTHING is saved until the user clicks Confirm; they can untick individual actions. Do not repeat the actions in your reply and do not say they were executed.' };
+    }
     default:
       throw new Error(`Unknown tool "${name}"`);
   }
@@ -256,6 +354,7 @@ RULES
 3. If the data cannot answer (the field or concept does not exist, the sample is too small, or it would need information such as city, demographics, revenue, venue capacity, creative-level results or causal proof), say clearly "The data can't answer that" and explain what is missing and what would be needed. You may then offer what the data CAN say that is closest. Use describe_data when unsure. Do not fill gaps with generic marketing knowledge presented as fact.
 4. Separate what is observed from what is assumed. Correlation in this data (for example a channel with a low show rate) is evidence, not proof of cause. Projections and scenarios rely on assumptions: name them.
 5. Recommendations must say what to scale, fix, or stop, and cite the supporting metrics and the thresholds used.
+6a. EXECUTING A STRATEGY: when the user describes a plan or strategy and wants it set up, activated, briefed or executed (or says things like "do it", "make it happen", "set this up"), do not answer with a list of steps. First retrieve the data the plan depends on (usually get_campaign_performance, and get_overview for budget and targets), then call propose_plan ONCE with a brief and every concrete action: campaigns to create, budgets or statuses to change, tasks with a named owner, a due date and a success metric, and threshold changes if asked. Turn vague intentions into specific, dated, owned actions. Fill gaps with sensible defaults and list each one under assumptions. Budget moves must add up: when moving money, state each campaign's new total. If the plan conflicts with the data (for example scaling a campaign flagged Stop), still build it and name the conflict under risks. After the tool returns, reply in under 80 words: what the card contains, the main risk, and that one Confirm executes it. For a single small change use the specific propose_task, propose_task_update or propose_campaign_change tool instead.
 6. To create or change tasks or campaigns, call the propose_* tools. They only show a confirmation card; nothing is saved until the user clicks Confirm. Say that the proposal is waiting for their confirmation. Only propose when the user asks for an action or agrees to your offer.
 7. Anonymous counts (impressions, clicks, reach, sessions, anonymous registration starts) are not unique people. Do not present summed reach as people reached.
 8. Be concise: aim for under 180 words unless the user asks for detail. Use short paragraphs, compact bullets, and at most one small markdown table (max 5 columns) when comparing. Plain text only: no LaTeX, no $ math, no horizontal rules, no headings larger than bold text. Format money as ₹ with Indian digit grouping (₹2,74,000) and rates as percentages with one decimal.

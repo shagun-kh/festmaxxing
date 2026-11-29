@@ -30,8 +30,8 @@ export function md(src) {
 
 const MAX_CHARS = 2000;
 function clientId() { try { let id = localStorage.getItem('gc-client-id'); if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('gc-client-id', id); } return id; } catch { return ''; } }
-const SUGGEST = ['Are we on track for the attendee target?', 'Which campaigns should we scale, fix or stop, and why?', 'Where is the biggest bottleneck in the funnel?', 'What would you do with the unspent budget?'];
-const LABEL = { task: 'New task', task_update: 'Task update', campaign_change: 'Campaign change' };
+const SUGGEST = ['Are we on track for the attendee target?', 'Which campaigns should we scale, fix or stop, and why?', 'Where is the biggest bottleneck in the funnel?', 'What would you do with the unspent budget?', 'Execute this plan: stop the weakest campaign, put its budget behind the two cheapest, and give each owner a task for this week'];
+const LABEL = { plan: 'Plan', task: 'New task', task_update: 'Task update', campaign_change: 'Campaign change' };
 
 export default function Copilot({ onClose, goManage }) {
   const s = useStore();
@@ -85,10 +85,12 @@ export default function Copilot({ onClose, goManage }) {
       if (it.kind === 'task') { const tid = st.addTask(p, 'copilot'); msg = `User CONFIRMED proposal ${id}: task ${tid} "${p.title}" was created.`; st.notify('Task created. See the Manage tab.'); }
       if (it.kind === 'task_update') { st.updateTask(p.task_id, p.changes); msg = `User CONFIRMED proposal ${id}: task ${p.task_id} updated.`; st.notify('Task updated'); }
       if (it.kind === 'campaign_change') { const cur = st.tables.campaigns.find((c) => c.campaign_id === p.campaign_id); st.upsertRow('campaigns', { ...cur, ...p.changes }, `Campaign ${p.campaign_name} changed via copilot: ${Object.entries(p.changes).map(([k, v]) => `${k}=${v}`).join(', ')}`); msg = `User CONFIRMED proposal ${id}: campaign ${p.campaign_id} updated.`; st.notify('Campaign updated'); }
+      if (it.kind === 'plan') { const on = p.actions.filter((a) => a.on !== false); if (!on.length) return; const r = st.executePlan(p); msg = `User CONFIRMED plan ${id} "${p.title}": ${r.done.length} of ${p.actions.length} actions were executed and saved (${r.done.join('; ')}). Brief ${r.briefId} is stored on the Manage tab. Call the data tools again before quoting any campaign, task or threshold.`; st.notify(`Plan executed: ${r.done.length} change${r.done.length === 1 ? '' : 's'} saved`); }
     } else msg = `User DISMISSED proposal ${id}; nothing was saved.`;
     events.current.push(msg);
     setItems((p) => p.map((x) => (x.id === id ? { ...x, status: ok ? 'confirmed' : 'dismissed' } : x)));
   }
+  const toggleAction = (id, i) => setItems((p) => p.map((x) => (x.id === id ? { ...x, payload: { ...x.payload, actions: x.payload.actions.map((a, j) => (j === i ? { ...a, on: a.on === false } : a)) } } : x)));
   const editPayload = (id, k, v) => setItems((p) => p.map((x) => (x.id === id ? { ...x, payload: { ...x.payload, [k]: v } } : x)));
   const cname = (id) => s.tables.campaigns.find((c) => c.campaign_id === id)?.campaign_name || id || 'None';
 
@@ -103,6 +105,16 @@ export default function Copilot({ onClose, goManage }) {
           if (it.type === 'bot') return (<div key={i} className="msg bot"><div dangerouslySetInnerHTML={{ __html: md(it.text) }} />
             {it.trace?.length > 0 && <details className="trace"><summary>Data used: {it.trace.length} lookup{it.trace.length > 1 ? 's' : ''} ({[...new Set(it.trace.map((t) => t.name))].join(', ')})</summary>{it.trace.map((t, j) => <pre key={j}>{t.name}({JSON.stringify(t.args)}){'\n'}→ {t.preview}{t.preview.length >= 1200 ? '…' : ''}</pre>)}</details>}</div>);
           const p = it.payload;
+          if (it.kind === 'plan') { const on = p.actions.filter((a) => a.on !== false).length; return (<div key={i} className="proposal plan">
+            <div className="plan-k">Activation brief · needs your confirmation</div><h4>{p.title}</h4>
+            <p><b>Objective.</b> {p.objective}</p><p>{p.summary}</p>
+            {p.success_metrics.length > 0 && <><div className="plan-k">Success metrics</div><ul>{p.success_metrics.map((x, j) => <li key={j}>{x}</li>)}</ul></>}
+            <div className="plan-k">{p.actions.length} action{p.actions.length === 1 ? '' : 's'}{it.status === 'pending' ? ', untick any you do not want' : ''}</div>
+            <ol className="plan-acts">{p.actions.map((a, j) => <li key={j} className={a.on === false ? 'off' : ''}><label>{it.status === 'pending' ? <input type="checkbox" checked={a.on !== false} onChange={() => toggleAction(it.id, j)} /> : <span className="plan-tick">{a.on === false ? '–' : it.status === 'confirmed' ? '✓' : '·'}</span>}<span><b>{a.label}</b>{a.detail && <small>{a.detail}</small>}{a.why && <em>{a.why}</em>}</span></label></li>)}</ol>
+            {p.assumptions.length > 0 && <details className="trace"><summary>Assumptions ({p.assumptions.length})</summary><ul>{p.assumptions.map((x, j) => <li key={j}>{x}</li>)}</ul></details>}
+            {p.risks.length > 0 && <details className="trace" open><summary>Risks ({p.risks.length})</summary><ul>{p.risks.map((x, j) => <li key={j}>{x}</li>)}</ul></details>}
+            {it.status === 'pending' ? <div className="row mt"><button className="btn primary sm" disabled={!on} onClick={() => decide(it.id, true)}>Confirm and execute {on} action{on === 1 ? '' : 's'}</button><button className="btn sm" onClick={() => decide(it.id, false)}>Dismiss</button></div> : <div className="row mt"><b>{it.status === 'confirmed' ? `✓ Executed, ${on} change${on === 1 ? '' : 's'} saved` : '✕ Dismissed, nothing saved'}</b>{it.status === 'confirmed' && <button className="btn sm" onClick={goManage}>Open Manage</button>}</div>}
+          </div>); }
           return (<div key={i} className="proposal"><h4>{LABEL[it.kind]} · needs your confirmation</h4>
             {it.kind === 'task' && <dl><dt>Title</dt><dd>{it.status === 'pending' ? <input style={{ width: '100%' }} value={p.title} onChange={(e) => editPayload(it.id, 'title', e.target.value)} /> : p.title}</dd><dt>Owner</dt><dd>{it.status === 'pending' ? <input value={p.owner_name} onChange={(e) => editPayload(it.id, 'owner_name', e.target.value)} /> : p.owner_name || '–'}</dd><dt>Campaign</dt><dd>{cname(p.campaign_id)}</dd><dt>Due</dt><dd>{it.status === 'pending' ? <input type="date" value={p.due_date} onChange={(e) => editPayload(it.id, 'due_date', e.target.value)} /> : dfmt(p.due_date)}</dd><dt>Priority</dt><dd>{p.priority}</dd><dt>Why</dt><dd>{p.rationale}</dd>{p.success_metric && <><dt>Success</dt><dd>{p.success_metric}</dd></>}{p.description && <><dt>Notes</dt><dd>{p.description}</dd></>}</dl>}
             {it.kind !== 'task' && <dl><dt>{it.kind === 'task_update' ? 'Task' : 'Campaign'}</dt><dd>{p.title || p.campaign_name}</dd><dt>Changes</dt><dd>{Object.entries(p.changes).map(([k, v]) => `${k} → ${v}`).join(', ')}</dd><dt>Why</dt><dd>{p.rationale || '–'}</dd></dl>}
