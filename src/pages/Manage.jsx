@@ -33,7 +33,7 @@ export function TaskForm({ initial, onSave, onClose, title }) {
 function CampaignForm({ initial, isNew, onClose }) {
   const { upsertRow, tables } = useStore();
   const nextId = () => { let i = tables.campaigns.length + 1; let id; do { id = `C${String(i).padStart(2, '0')}`; i++; } while (tables.campaigns.some((c) => c.campaign_id === id)); return id; };
-  const [c, setC] = useState(() => initial || { campaign_id: nextId(), campaign_name: '', channel: '', target_audience: '', objective: '', owner_name: '', owner_id: '', status: 'active', budget_inr: '', planned_start_at: '', planned_end_at: '', notes: '', created_at: new Date().toISOString().slice(0, 19) });
+  const [c, setC] = useState(() => (!isNew && initial) || { ...(initial || {}), campaign_id: nextId(), campaign_name: '', channel: '', target_audience: '', objective: '', owner_name: '', owner_id: '', status: 'active', budget_inr: '', planned_start_at: '', planned_end_at: '', notes: '', created_at: new Date().toISOString().slice(0, 19), ...Object.fromEntries(Object.entries(initial || {}).filter(([k, v]) => k !== 'campaign_id' && v != null)) });
   const set = (k) => (e) => setC((p) => ({ ...p, [k]: e.target.value }));
   const save = () => { const owner = tables.campaigns.find((x) => x.owner_name === c.owner_name); upsertRow('campaigns', { ...c, owner_id: owner?.owner_id || c.owner_id || null, budget_inr: c.budget_inr === '' ? null : Number(c.budget_inr), status: c.status || 'active' }, `${isNew ? 'Created' : 'Updated'} campaign ${c.campaign_name} (${c.campaign_id})`); onClose(); };
   return (
@@ -55,9 +55,9 @@ function CampaignForm({ initial, isNew, onClose }) {
   );
 }
 
-function DailyForm({ onClose }) {
+function DailyForm({ onClose, initial }) {
   const { tables, upsertRow, asOf } = useStore();
-  const [r, setR] = useState({ campaign_id: tables.campaigns[0]?.campaign_id || '', activity_date: asOf, impressions: 0, clicks: 0, reported_reach: 0, landing_page_sessions: 0, registration_starts: 0, marketing_spend_inr: 0 });
+  const [r, setR] = useState({ campaign_id: tables.campaigns[0]?.campaign_id || '', activity_date: asOf, impressions: 0, clicks: 0, reported_reach: 0, landing_page_sessions: 0, registration_starts: 0, marketing_spend_inr: 0, ...Object.fromEntries(Object.entries(initial || {}).filter(([, v]) => v != null && v !== '')) });
   const set = (k) => (e) => setR((p) => ({ ...p, [k]: e.target.value }));
   const id = `AD-${r.campaign_id}-${(r.activity_date || '').slice(5, 7)}${(r.activity_date || '').slice(8, 10)}`;
   const existing = tables.daily.find((d) => d.activity_id === id);
@@ -80,7 +80,7 @@ export default function Manage({ draft, clearDraft, action, clearAction }) {
   const { state, tables, snapshot, today } = s;
   const [form, setForm] = useState(null); const [campForm, setCampForm] = useState(null); const [daily, setDaily] = useState(false);
   const [fStatus, setFStatus] = useState('open'); const [fOwner, setFOwner] = useState('');
-  useEffect(() => { if (action) { if (action === 'campaign') setCampForm({ isNew: true }); if (action === 'daily') setDaily(true); clearAction(); } }, [action, clearAction]);
+  useEffect(() => { if (action) { const kind = action.kind || action; if (kind === 'campaign') setCampForm({ isNew: true, initial: action.initial }); if (kind === 'daily') setDaily(action.initial || true); clearAction(); } }, [action, clearAction]);
   useEffect(() => { if (draft) { setForm({ initial: draft, isNew: true }); clearDraft(); } }, [draft, clearDraft]);
   const cname = (id) => tables.campaigns.find((c) => c.campaign_id === id)?.campaign_name || (id ? id : '–');
   let tasks = state.tasks;
@@ -131,7 +131,7 @@ export default function Manage({ draft, clearDraft, action, clearAction }) {
       </div>
       {form && <TaskForm title={form.isNew ? 'New task' : 'Edit task'} initial={form.initial} onClose={() => setForm(null)} onSave={(t) => { if (form.isNew) s.addTask(t, 'manual'); else { const { id, ...rest } = t; s.updateTask(id, rest); } setForm(null); s.notify('Task saved'); }} />}
       {campForm && <CampaignForm {...campForm} onClose={() => setCampForm(null)} />}
-      {daily && <DailyForm onClose={() => setDaily(false)} />}
+      {daily && <DailyForm initial={daily === true ? null : daily} onClose={() => setDaily(false)} />}
     </div>
   );
 }

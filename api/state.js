@@ -4,7 +4,7 @@ import { sameOrigin } from '../lib/guard.js';
 const MAX_STATE_CHARS = 2_000_000;
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 // The saved state has a fixed shape; anything else is refused.
-const validState = (s) => isObj(s) && Array.isArray(s.tasks) && s.tasks.length <= 2000 && isObj(s.overlays) && isObj(s.settings) && (s.log == null || Array.isArray(s.log)) && (s.briefs == null || Array.isArray(s.briefs)) && (s.experiments == null || Array.isArray(s.experiments)) && Object.keys(s).every((k) => ['version', 'tasks', 'overlays', 'settings', 'log', 'briefs', 'experiments'].includes(k));
+const validState = (s) => isObj(s) && Array.isArray(s.tasks) && s.tasks.length <= 2000 && isObj(s.overlays) && isObj(s.settings) && (s.log == null || Array.isArray(s.log)) && (s.briefs == null || Array.isArray(s.briefs)) && (s.experiments == null || Array.isArray(s.experiments)) && (s.trackers == null || Array.isArray(s.trackers)) && Object.keys(s).every((k) => ['version', 'tasks', 'overlays', 'settings', 'log', 'briefs', 'experiments', 'trackers'].includes(k));
 
 export default async function handler(req, res) {
   try {

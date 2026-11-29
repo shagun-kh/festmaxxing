@@ -2,6 +2,7 @@ import React from 'react';
 import { useStore } from '../store.jsx';
 import { Card, LineChart, Signal } from '../components/ui.jsx';
 import { nf, inr, pct, dfmt, N } from '../format.js';
+import { TRACK, trackerStatus } from '../engine/trackers.js';
 
 // Sends a question to the copilot from anywhere in the app.
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : '');
@@ -9,7 +10,8 @@ export const ask = (text) => window.dispatchEvent(new CustomEvent('gc-ask', { de
 
 // The whole product in three questions: will we hit the goal, what is holding us back, what do we do next.
 export default function Brief({ go, openTask }) {
-  const { snapshot: s, series, asOf, state, today } = useStore();
+  const { snapshot: s, series, asOf, state, today, deleteTracker, info } = useStore();
+  const trackers = state.trackers || []; const fmtT = (m, v) => (v == null ? '–' : TRACK[m]?.fmt === 'inr' ? inr(v) : TRACK[m]?.fmt === 'pct' ? pct(v) : nf(v));
   const T = s.totals; const pre = s.phase === 'pre_event'; const goal = s.goals[2];
   const value = pre ? s.projection.visitors : T.visitors; const gap = goal ? Math.round(goal.target - value) : null; const share = goal ? value / goal.target : null;
   const tone = share == null ? '' : share >= 1 ? 'good' : share >= 0.85 ? 'warn' : 'bad';
@@ -34,6 +36,15 @@ export default function Brief({ go, openTask }) {
   const plan = `Set this up for my confirmation: ${weak[0] ? `${weak[0].signal.action === 'Stop / cut' ? 'stop' : 'fix'} ${weak[0].campaign_name}, ` : ''}${pre && unspent > 0 && scale.length ? `put the unspent ${inr(unspent)} behind ${scale.slice(0, 2).map((r) => r.campaign_name).join(' and ')}, ` : scale.length ? `back ${scale.slice(0, 2).map((r) => r.campaign_name).join(' and ')}, ` : ''}and give each owner involved one task due this week with a success metric.`;
   return (
     <div className="grid story">
+      {!camps.length && <div className="starter"><div><b>This event is a blank page.</b><p>There are no campaigns or results yet for {info.eventName}. Tell the copilot about your audience and team and it will set up campaigns, a day-by-day task plan and trackers for you to confirm.</p></div><button className="btn primary" onClick={() => ask('Guide me: ask what you need, then build my strategy day by day.')}>Build my strategy with the copilot</button></div>}
+      {trackers.length > 0 && <Card title="Live trackers" sub="Numbers you asked to watch. They recalculate from the data whenever it or the date changes." how="Each tracker reads one metric from the same calculation as the rest of the app, for the whole event or one campaign, and compares it with the target you set. Before the event, attendees is the projection.">
+        <div className="trk">{trackers.map((t) => { const st = trackerStatus(t, s); return <div key={t.id} className={`trk-i ${st.ok == null ? '' : st.ok ? 'good' : 'bad'}`}>
+          <span>{t.label}</span><b>{fmtT(t.metric, st.value)}</b>
+          <div className="meter"><div className={`meter-f ${st.ok == null ? '' : st.ok ? 'good' : 'bad'}`} style={{ width: `${Math.min(100, (st.share || 0) * 100)}%` }} /></div>
+          <em>{st.lower ? 'at most' : 'at least'} {fmtT(t.metric, st.target)}{st.ok == null ? ' · no data yet' : st.ok ? ' · on track' : st.lower ? ' · over' : ' · behind'}{st.projected ? ' · projected' : ''}</em>
+          <button className="btn sm ghost" onClick={() => deleteTracker(t.id)} aria-label={`Remove tracker ${t.label}`}>✕</button>
+        </div>; })}</div>
+      </Card>}
       <Card title="Will we hit the goal?" how={pre ? s.projection.note + ' Confirmed needed = (goal − assumed walk-ins) ÷ assumed show rate.' : 'Attendees = distinct external people with an admitted and verified check-in. Confirmed needed = (goal − walk-ins) ÷ show rate.'}>
         <p className="st-lead">{headline}</p>
         <div className="kpis st-kpis">

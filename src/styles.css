@@ -267,3 +267,11 @@ tr.guide-hl td { background: var(--brand-soft) !important; } tr.guide-hl { outli
 @media (max-width: 720px) { .result { grid-template-columns: 1fr; } .result > div { border-left: 0; border-top: 1px solid var(--line); } }
 .lean .card > p.sub { display: none; }
 .asof .seg.sim { border-left: 1px solid var(--line); color: var(--brand); font-weight: 500; } .asof .seg.sim.on { background: var(--brand); color: #fff; } .asof.simming { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
+
+/* harness: mode menu, trackers, blank-event starter */
+.btn.ws { gap: 8px; } .btn.ws .live-dot { background: var(--brand); width: 6px; height: 6px; display: inline-block; }
+.trk { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.trk-i { border: 1px solid var(--line); padding: 14px 16px; position: relative; min-width: 0; border-top: 2px solid #000; } .trk-i.good { border-top-color: #16a34a; } .trk-i.bad { border-top-color: #dc3c3d; }
+.trk-i span { display: block; font: 300 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding-right: 24px; } .trk-i b { display: block; font-size: 26px; font-weight: 400; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.trk-i em { display: block; font-style: normal; font-size: 12px; color: var(--muted); margin-top: 8px; } .trk-i .btn { position: absolute; top: 6px; right: 6px; }
+.starter { background: #000; color: #fff; padding: 24px; display: flex; gap: 24px; align-items: center; justify-content: space-between; flex-wrap: wrap; } .starter b { font-size: 20px; font-weight: 400; } .starter p { margin: 8px 0 0; color: rgba(255,255,255,.7); max-width: 60ch; }

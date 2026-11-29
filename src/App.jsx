@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from './store.jsx';
 import { addDays, daysBetween } from './engine/metrics.js';
 import { dfmt } from './format.js';
-import { Icon } from './components/ui.jsx';
+import { Icon, Modal, Field } from './components/ui.jsx';
+import { ask } from './pages/Brief.jsx';
 import Brief from './pages/Brief.jsx';
 import Overview from './pages/Overview.jsx';
 import Campaigns from './pages/Campaigns.jsx';
@@ -22,6 +23,28 @@ const TABS = [
   ['data', 'Data', 'db', 'Data', 'Source records, uploads and edits'],
 ];
 
+// Start from scratch: the only facts a blank event needs. Everything else is built in the app, by hand or with the copilot.
+function ScratchForm({ today, onClose, onCreate }) {
+  const plus = (d, n) => addDays(d, n);
+  const [f, setF] = useState({ name: '', start: plus(today, 30), end: plus(today, 31), goal: 2000, budget: 300000 });
+  const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
+  const goal = Number(f.goal); const budget = Number(f.budget); const ok = f.name.trim() && f.start >= today && f.end >= f.start && goal > 0 && budget >= 0;
+  return (
+    <Modal title="Start from scratch" onClose={onClose}>
+      <p className="sub mb">A blank event with no campaigns or results. The copilot then asks a few questions and builds the strategy with you, day by day. Your demo data comes back any time from the mode menu.</p>
+      <div className="form">
+        <div className="full"><Field label="Event name"><input value={f.name} onChange={set('name')} placeholder="For example: Mumbai Indie Fest" autoFocus /></Field></div>
+        <Field label="First event day"><input type="date" min={today} value={f.start} onChange={set('start')} /></Field>
+        <Field label="Last event day"><input type="date" min={f.start} value={f.end} onChange={set('end')} /></Field>
+        <Field label="Attendee goal"><input type="number" min="1" value={f.goal} onChange={set('goal')} /></Field>
+        <Field label="Marketing budget (INR)"><input type="number" min="0" value={f.budget} onChange={set('budget')} /></Field>
+      </div>
+      <p className="sub mt">Registration goal is set to {Math.ceil(goal / 0.75).toLocaleString('en-IN')} (attendee goal ÷ a 75% show rate). You can change both later.</p>
+      <div className="row mt" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!ok} onClick={() => onCreate({ name: f.name.trim(), start: f.start, end: f.end, goal, regGoal: Math.ceil(goal / 0.75), budget })}>Create and start the guide</button></div>
+    </Modal>
+  );
+}
+
 // Two layouts over the same pages and data. '2' is the co-work view (conversation beside a live canvas, opening on the Brief);
 // '1' is the classic sidebar dashboard. ?v=1 or ?v=2 in the address picks one; otherwise the last choice in this browser.
 function initialLayout() {
@@ -40,9 +63,12 @@ export default function App() {
   const [manageAction, setManageAction] = useState(null);
   const [menu, setMenu] = useState(false);
   const [nav, setNav] = useState(false);
+  const [dialog, setDialog] = useState(null); const [ws, setWs] = useState(false); const wsRef = useRef(null);
   const [sim, setSim] = useState(false); const simRef = useRef(null);
   useEffect(() => () => clearInterval(simRef.current), []);
-  useEffect(() => { const h = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(false); }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h); }, []);
+  useEffect(() => { const h = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(false); if (wsRef.current && !wsRef.current.contains(e.target)) setWs(false); }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h); }, []);
+  // The copilot can open any of the app's forms already filled in (fill_form tool). Nothing saves until the user presses Save.
+  useEffect(() => { const h = (e) => { const { form, fields } = e.detail || {}; if (form === 'task') { setTaskDraft(fields || {}); setTab('manage'); } if (form === 'campaign') { setManageAction({ kind: 'campaign', initial: fields }); setTab('manage'); } if (form === 'daily_results') { setManageAction({ kind: 'daily', initial: fields }); setTab('manage'); } if (form === 'experiment') { setTab('manage'); setTimeout(() => window.dispatchEvent(new CustomEvent('gc-exp-form', { detail: fields })), 150); } }; window.addEventListener('gc-form', h); return () => window.removeEventListener('gc-form', h); }, []);
   useEffect(() => { const h = () => setChat(true); window.addEventListener('gc-ask', h); return () => window.removeEventListener('gc-ask', h); }, []);
   const setLayout = (v) => { try { localStorage.setItem('gc-layout', v); } catch { /* storage blocked */ } const u = new URL(window.location.href); if (u.searchParams.has('v')) { u.searchParams.set('v', v); window.history.replaceState(null, '', u); } setLayoutState(v); setTab((t) => (v === '2' ? (t === 'overview' ? 'brief' : t) : t === 'brief' ? 'overview' : t)); if (v === '2' && window.innerWidth > 1100) setChat(true); };
   if (s.loadError) return <div style={{ padding: 40 }}><div className="err">{s.loadError}</div></div>;
@@ -73,6 +99,27 @@ export default function App() {
       {total > 1 && <button className={`seg sim ${sim ? 'on' : ''}`} onClick={sim ? stopSim : startSim} title="Replays the campaign day by day from the first date, so you can watch every number, chart and signal change. Click again to stop.">{sim ? '■ Stop' : '▶ Simulate journey'}</button>}
     </div>
   );
+  const scratch = s.base.key.startsWith('scratch:');
+  const wsDo = (fn) => () => { setWs(false); fn(); };
+  const workspace = (
+    <div className="menu-wrap" ref={wsRef}>
+      <button className="btn ws" onClick={() => setWs((m) => !m)} aria-haspopup="menu" aria-expanded={ws} title="Switch between the demo data and a blank event, or reset everything"><span className="live-dot" />{scratch ? 'From scratch' : s.base.key === 'original' ? 'Demo data' : 'Uploaded data'}<span className="caret">▾</span></button>
+      {ws && <div className="menu" role="menu">
+        <div className="menu-l">Mode</div>
+        <button role="menuitem" onClick={wsDo(() => { if (s.base.key !== 'original') s.useOriginal(); })}><Icon name="db" />Demo data{s.base.key === 'original' ? ' ✓' : ''}</button>
+        <button role="menuitem" onClick={wsDo(() => setDialog('scratch'))}><Icon name="plus" />Start from scratch…</button>
+        <hr />
+        <button role="menuitem" onClick={wsDo(() => setDialog('reset'))}><Icon name="home" />Reset the dashboard…</button>
+      </div>}
+    </div>
+  );
+  const dialogs = (<>
+    {dialog === 'reset' && <Modal title="Reset the dashboard?" onClose={() => setDialog(null)}>
+      <p>This goes back to the original demo data and clears every task, data edit, plan, experiment, tracker, changed assumption and the copilot conversation saved in this browser. It cannot be undone.</p>
+      <div className="row mt" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={() => setDialog(null)}>Cancel</button><button className="btn primary" onClick={async () => { setDialog(null); stopSim(); window.dispatchEvent(new Event('gc-new-chat')); await s.resetAll(); setTab(v2 ? 'brief' : 'overview'); }}>Reset everything</button></div>
+    </Modal>}
+    {dialog === 'scratch' && <ScratchForm today={s.today} onClose={() => setDialog(null)} onCreate={async (f) => { setDialog(null); stopSim(); window.dispatchEvent(new Event('gc-new-chat')); await s.startScratch(f); setTab(v2 ? 'brief' : 'overview'); setChat(true); setTimeout(() => ask(`I am starting from scratch. The event is ${f.name}, from ${f.start} to ${f.end}. The goal is ${f.goal} attendees with a budget of ₹${f.budget}. Guide me: ask what you need, then build my strategy day by day.`), 900); }} />}
+  </>);
   const actions = (<>
     <input ref={fileRef} type="file" accept=".xlsx,.xls" onChange={onUpload} style={{ display: 'none' }} />
     <button className="btn" title="Load a new or changed workbook (.xlsx). Every chart, signal and copilot answer recalculates from it." onClick={() => fileRef.current.click()}><Icon name="upload" />{v2 ? 'Upload data' : 'Upload new data'}</button>
@@ -113,8 +160,9 @@ export default function App() {
     <div className="app v2">
       <div className="top">
         <div className="logo"><span className="logo-mark" aria-hidden="true" />FestMaxx<small>Growth center</small></div>
-        <div className="v2-meta" title={`${s.base.name} · ${s.saveStatus.text}`}><b>{info.eventName}</b><small>{s.base.key === 'original' ? 'Original data' : 'Uploaded data'}{s.editCount ? ` · ${s.editCount} data edits` : ''}</small></div>
+        <div className="v2-meta" title={`${s.base.name} · ${s.saveStatus.text}`}><b>{info.eventName}</b><small>{s.base.key === 'original' ? 'Original data' : s.base.key.startsWith('scratch:') ? 'Started from scratch' : 'Uploaded data'}{s.editCount ? ` · ${s.editCount} data edits` : ''}</small></div>
         <div className="spacer" />
+        {workspace}
         {asofCtl}
         {actions}
       </div>
@@ -126,6 +174,7 @@ export default function App() {
           {pages}
         </div>
       </div>
+      {dialogs}
       {s.toast && <div className="toast">{s.toast}</div>}
     </div>
   );
@@ -154,12 +203,14 @@ export default function App() {
           <button className="btn icon burger" onClick={() => setNav(true)} aria-label="Open menu"><Icon name="menu" /></button>
           <div className="crumbs">Events <span>›</span> {info.eventName} <span>›</span> <b>{cur[1]}</b></div>
           <div className="spacer" />
+          {workspace}
           {asofCtl}
           {actions}
         </div>
         {pages}
       </div>
       {copilot}
+      {dialogs}
       {s.toast && <div className="toast">{s.toast}</div>}
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { Card, Modal, Field, Chip } from './ui.jsx';
 import { nf, dfmt } from '../format.js';
@@ -46,6 +46,7 @@ function ExperimentForm({ initial, onClose }) {
 export default function Experiments() {
   const { state, tables, deleteExperiment, today } = useStore();
   const [form, setForm] = useState(null); const list = state.experiments || [];
+  useEffect(() => { const h = (e) => setForm({ ...(e.detail || {}) }); window.addEventListener('gc-exp-form', h); return () => window.removeEventListener('gc-exp-form', h); }, []);
   const cname = (id) => tables.campaigns.find((c) => c.campaign_id === id)?.campaign_name;
   return (
     <Card title="Experiments" sub="One card per test: the hypothesis, what decides it, and when" right={<button className="btn primary" onClick={() => setForm({})}>+ New experiment</button>}>

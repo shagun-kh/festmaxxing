@@ -1,6 +1,7 @@
 // Tools the copilot can call. Every tool computes from the live application
 // state (current dataset + saved edits + tasks), so answers follow the data.
 import { computeSnapshot, computeSeries, runScenario, datasetInfo, addDays, DEFAULT_SETTINGS } from './metrics.js';
+import { TRACK, trackerStatus } from './trackers.js';
 import { queryData, calculate, PRIMARY_DATE } from './query.js';
 import { TABLES } from './load.js';
 
@@ -124,7 +125,7 @@ export const TOOL_DEFS = [
           items: {
             type: 'object',
             properties: {
-              type: { type: 'string', enum: ['create_campaign', 'update_campaign', 'create_task', 'update_task', 'update_settings'] },
+              type: { type: 'string', enum: ['create_campaign', 'update_campaign', 'create_task', 'update_task', 'update_settings', 'add_tracker', 'log_daily_result', 'create_experiment', 'set_target'] },
               campaign_id: { type: 'string', description: 'Existing campaign id (update_campaign, or the campaign a task belongs to). For a task on a campaign created in this same plan, give that campaign_name here instead.' },
               campaign_name: { type: 'string', description: 'create_campaign: name of the new campaign.' },
               channel: { type: 'string' }, target_audience: { type: 'string' }, campaign_objective: { type: 'string' },
@@ -136,6 +137,14 @@ export const TOOL_DEFS = [
               title: { type: 'string', description: 'create_task: what must be done, starting with a verb.' },
               description: { type: 'string' }, due_date: { type: 'string', description: 'YYYY-MM-DD' }, priority: { type: 'string', enum: ['high', 'medium', 'low'] },
               success_metric: { type: 'string' },
+              metric: { type: 'string', enum: ['attendees', 'registrations', 'confirmed', 'identified', 'spend', 'cost_per_registration', 'cost_per_attendee', 'show_rate', 'opt_out_rate'], description: 'add_tracker: the number to watch. Give campaign_id to watch it for one campaign, omit for the whole event.' },
+              target: { type: 'number', description: 'add_tracker: the target value. Rates as fractions (0.8 = 80%).' },
+              direction: { type: 'string', enum: ['at_least', 'at_most'], description: 'add_tracker: at_most for costs, spend and opt-outs.' },
+              label: { type: 'string', description: 'add_tracker: short name shown on the tracker.' },
+              activity_date: { type: 'string', description: 'log_daily_result: YYYY-MM-DD. Needs campaign_id.' },
+              marketing_spend_inr: { type: 'number' }, impressions: { type: 'number' }, clicks: { type: 'number' }, landing_page_sessions: { type: 'number' }, registration_starts: { type: 'number' },
+              hypothesis: { type: 'string', description: 'create_experiment: If we do X, metric Y moves by Z.' }, primary_metric: { type: 'string' }, guardrail_metric: { type: 'string' }, scale_threshold: { type: 'string' }, kill_threshold: { type: 'string' }, decision_date: { type: 'string' },
+              unique_external_visitors_goal: { type: 'number', description: 'set_target: attendee goal.' }, registration_goal: { type: 'number' }, marketing_budget_inr: { type: 'number', description: 'set_target: total approved budget.' },
               settings: { type: 'object', description: 'update_settings: threshold or assumption keys from get_overview settings with new numeric values.' },
               rationale: { type: 'string', description: 'Why this action, with the evidence.' },
             },
@@ -150,6 +159,16 @@ export const TOOL_DEFS = [
     name: 'experiment_math',
     description: 'Exact helper for planning experiments. Give baseline_rate and lift (both as fractions, e.g. 0.77 and 0.05) to get the sample size per arm for a two-proportion test (80% power, 5% significance, n = 16 p(1-p) / lift^2). Give impact, confidence and ease (each 1 to 10) to get an ICE score (their mean). Either or both.',
     parameters: { type: 'object', properties: { baseline_rate: { type: 'number' }, lift: { type: 'number', description: 'Absolute lift to detect, as a fraction (0.05 = 5 points).' }, impact: { type: 'number' }, confidence: { type: 'number' }, ease: { type: 'number' } } },
+  },
+  {
+    name: 'fill_form',
+    description: "Open one of the app's own forms on screen with the fields already filled in, for the user to check and save themselves. Use it when the user asks you to fill in a form or wants to enter or edit a single record by hand (one task, one campaign, one day of results, one experiment). For several changes at once use propose_plan instead. It saves nothing. Fields by form. task: title, description, owner_name, campaign_id, due_date (YYYY-MM-DD), priority (high|medium|low), success_metric, rationale. campaign: campaign_name, channel, owner_name, status, budget_inr, planned_start_at, planned_end_at, target_audience, objective. daily_results: campaign_id, activity_date, marketing_spend_inr, impressions, clicks, reported_reach, landing_page_sessions, registration_starts. experiment: hypothesis, campaign_id, primary_metric, guardrail_metric, guardrail_limit, sample_per_arm, scale_threshold, kill_threshold, decision_date.",
+    parameters: { type: 'object', properties: { form: { type: 'string', enum: ['task', 'campaign', 'daily_results', 'experiment'] }, fields: { type: 'object', description: 'Field values from the list for that form.' } }, required: ['form', 'fields'] },
+  },
+  {
+    name: 'get_trackers',
+    description: 'List the live trackers the user has pinned (a metric with a target), each with its current value on the as-of date and whether it is on track.',
+    parameters: { type: 'object', properties: {} },
   },
   {
     name: 'start_tour',
@@ -304,6 +323,19 @@ export function executeTool(name, args = {}, ctx) {
       if (!Object.keys(out).length) throw new Error('Give baseline_rate and lift, or impact, confidence and ease.');
       return out;
     }
+    case 'get_trackers': {
+      const s = computeSnapshot(ctx.tables, ctx.asOf, ctx.settings);
+      return { as_of: ctx.asOf, trackers: (ctx.trackers || []).map((t) => { const st = trackerStatus(t, s); return { id: t.id, label: t.label, metric: t.metric, campaign_id: t.campaign_id || null, value: st.value, target: st.target, direction: st.lower ? 'at_most' : 'at_least', on_track: st.ok, value_is_projection: st.projected }; }), note: (ctx.trackers || []).length ? undefined : 'No trackers yet. Add one with propose_plan and an add_tracker action.' };
+    }
+    case 'fill_form': {
+      const forms = ['task', 'campaign', 'daily_results', 'experiment']; if (!forms.includes(args.form)) throw new Error(`form must be one of ${forms.join(', ')}.`);
+      if (!ctx.fillForm) return { status: 'not_available', message: 'Forms cannot be opened here. Use propose_plan instead.' };
+      const f = { ...(args.fields || {}) }; const camps = ctx.tables.campaigns;
+      if (f.campaign_id || f.campaign_name) { const c = camps.find((x) => String(x.campaign_id) === String(f.campaign_id)) || camps.find((x) => String(x.campaign_name).toLowerCase() === String(f.campaign_name || f.campaign_id).toLowerCase()); if (c && args.form !== 'campaign') { f.campaign_id = c.campaign_id; if (!f.owner_name && args.form === 'task') f.owner_name = c.owner_name || ''; } else if (args.form !== 'campaign') { if (args.form === 'daily_results') throw new Error(`daily_results needs an existing campaign. Valid: ${camps.map((x) => `${x.campaign_id}=${x.campaign_name}`).join(', ') || 'none yet, create a campaign first'}`); delete f.campaign_id; } }
+      if (args.form === 'daily_results' && !camps.length) throw new Error('There are no campaigns yet. Create a campaign first.');
+      ctx.fillForm({ form: args.form, fields: f });
+      return { status: 'form_open', form: args.form, filled: Object.keys(f), message: 'The form is now open on screen with these values filled in. NOTHING is saved until the user presses Save in the form. Tell the user in one sentence to check it and press Save.' };
+    }
     case 'start_tour': {
       if (!ctx.tour) return { status: 'not_available', message: 'The tour cannot run here. Describe the tabs in words instead.' };
       ctx.tour();
@@ -367,6 +399,32 @@ export function executeTool(name, args = {}, ctx) {
           const changes = {}; for (const [k, v] of Object.entries(a.settings || {})) { if (!(k in DEFAULT_SETTINGS)) throw new Error(`Unknown setting "${k}". Valid: ${Object.keys(DEFAULT_SETTINGS).join(', ')}`); const x = Number(v); if (!Number.isFinite(x) || x < 0) throw new Error(`Setting ${k} must be a non-negative number.`); changes[k] = x; }
           if (!Object.keys(changes).length) throw new Error('update_settings needs a settings object.');
           out.push({ type: a.type, label: 'Change thresholds or assumptions', detail: Object.entries(changes).map(([k, v]) => `${k} ${ctx.settings?.[k] ?? DEFAULT_SETTINGS[k]} → ${v}`).join(' · '), why, changes });
+        } else if (a.type === 'add_tracker') {
+          if (!TRACK[a.metric]) throw new Error(`add_tracker metric must be one of ${Object.keys(TRACK).join(', ')}.`);
+          const tg = Number(a.target); if (!Number.isFinite(tg) || tg <= 0) throw new Error('add_tracker needs a positive numeric target (rates as fractions, 0.8 = 80%).');
+          if (TRACK[a.metric].fmt === 'pct' && tg > 1) throw new Error(`The target for ${a.metric} must be a fraction between 0 and 1.`);
+          const c = a.campaign_id || a.campaign_name ? resolve(a.campaign_id || a.campaign_name) : null;
+          const tracker = { label: String(a.label || `${TRACK[a.metric].label}${c ? `: ${c.name}` : ''}`).slice(0, 80), metric: a.metric, campaign_id: c?.id || '', target: tg, direction: ['at_least', 'at_most'].includes(a.direction) ? a.direction : TRACK[a.metric].lower ? 'at_most' : 'at_least' };
+          out.push({ type: a.type, label: `Track ${tracker.label}`, detail: `${tracker.direction === 'at_most' ? 'at most' : 'at least'} ${TRACK[a.metric].fmt === 'pct' ? `${(tg * 100).toFixed(0)}%` : TRACK[a.metric].fmt === 'inr' ? `₹${tg.toLocaleString('en-IN')}` : tg.toLocaleString('en-IN')} · updates live from the data`, why, tracker });
+        } else if (a.type === 'log_daily_result') {
+          const c = resolve(a.campaign_id || a.campaign_name); if (!c) throw new Error(`log_daily_result needs a campaign. ${valid}`);
+          const d = day(a.activity_date, 'activity_date') || ctx.asOf; const row = { activity_id: `AD-${c.id}-${d.slice(5, 7)}${d.slice(8, 10)}`, campaign_id: c.id, campaign_name: c.name, owner_name: c.owner || '', activity_date: d, platform: 'copilot entry' };
+          const keys = ['marketing_spend_inr', 'impressions', 'clicks', 'landing_page_sessions', 'registration_starts']; let any = false;
+          for (const k of keys) if (a[k] != null && a[k] !== '') { const x = Number(a[k]); if (!Number.isFinite(x)) throw new Error(`${k} must be a number.`); row[k] = x; any = true; }
+          if (!any) throw new Error(`log_daily_result needs at least one of ${keys.join(', ')}.`);
+          out.push({ type: a.type, label: `Log results for ${c.name} on ${d}`, detail: keys.filter((k) => row[k] != null).map((k) => `${k.replace(/_/g, ' ').replace(' inr', '')} ${k === 'marketing_spend_inr' ? '₹' : ''}${row[k].toLocaleString('en-IN')}`).join(' · '), why, row });
+        } else if (a.type === 'create_experiment') {
+          if (!String(a.hypothesis || '').trim()) throw new Error('create_experiment needs a hypothesis.');
+          const c = a.campaign_id || a.campaign_name ? resolve(a.campaign_id || a.campaign_name) : null;
+          const experiment = { hypothesis: a.hypothesis.trim(), campaign_id: c?.id || '', primary_metric: a.primary_metric || '', guardrail_metric: a.guardrail_metric || '', guardrail_limit: '', sample_per_arm: null, scale_threshold: a.scale_threshold || '', kill_threshold: a.kill_threshold || '', decision_date: day(a.decision_date, 'decision_date') || '', status: 'planned' };
+          out.push({ type: a.type, label: `Experiment: ${experiment.hypothesis.slice(0, 70)}`, detail: [experiment.primary_metric && `metric ${experiment.primary_metric}`, experiment.decision_date && `decide by ${experiment.decision_date}`].filter(Boolean).join(' · '), why, experiment });
+        } else if (a.type === 'set_target') {
+          const cur = [...ctx.tables.targets].sort((x, y) => String(x.effective_at).localeCompare(String(y.effective_at))).filter((t) => String(t.effective_at).slice(0, 10) <= ctx.asOf).pop() || ctx.tables.targets[0];
+          if (!cur) throw new Error('There is no target plan in this dataset to change.');
+          const row = { ...cur }; const show = [];
+          for (const k of ['unique_external_visitors_goal', 'registration_goal', 'marketing_budget_inr']) { const x = money(a[k], k); if (x !== undefined) { show.push(`${k.replace(/_/g, ' ').replace(' inr', '')} ${cur[k] ?? 'not set'} → ${x}`); row[k] = x; } }
+          if (!show.length) throw new Error('set_target needs unique_external_visitors_goal, registration_goal or marketing_budget_inr.');
+          out.push({ type: a.type, label: `Change the targets in "${cur.target_version}"`, detail: show.join(' · '), why, row });
         } else throw new Error(`Unknown action type "${a.type}".`);
       }
       // Budget picture after the plan, so the model can warn if it exceeds the approved budget.
@@ -400,6 +458,8 @@ RULES
 4. Separate what is observed from what is assumed. Correlation in this data (for example a channel with a low show rate) is evidence, not proof of cause. Projections and scenarios rely on assumptions: name them.
 5. Recommendations must say what to scale, fix, or stop, and cite the supporting metrics and the thresholds used.
 6a. EXECUTING A STRATEGY: when the user describes a plan or strategy and wants it set up, activated, briefed or executed (or says things like "do it", "make it happen", "set this up"), do not answer with a list of steps. First retrieve the data the plan depends on (usually get_campaign_performance, and get_overview for budget and targets), then call propose_plan ONCE with a brief and every concrete action: campaigns to create, budgets or statuses to change, tasks with a named owner, a due date and a success metric, and threshold changes if asked. Turn vague intentions into specific, dated, owned actions. Fill gaps with sensible defaults and list each one under assumptions. Budget moves must add up: when moving money, state each campaign's new total. If the plan conflicts with the data (for example scaling a campaign flagged Stop), still build it and name the conflict under risks. After the tool returns, reply in under 80 words: what the card contains, the main risk, and that one Confirm executes it. For a single small change use the specific propose_task, propose_task_update or propose_campaign_change tool instead.
+6c. FORMS AND TRACKERS: you can operate the whole product, not only answer. When the user wants one record entered or edited by hand, or says "fill in", call fill_form so the app's own form opens filled in for them to save. When the user asks to track, watch or monitor a number, add it with propose_plan and an add_tracker action (give a target; ask for it only if you cannot derive one from the goals). Report tracker status with get_trackers. Results for a day (spend, impressions, clicks, sessions, registration starts) go in with a log_daily_result action or the daily_results form. Goals and budget change with a set_target action. Every write still needs the user's confirmation.
+6d. STARTING FROM SCRATCH: when get_overview shows no campaigns, or the user says they are starting from scratch, you are the guide. Step 1: unless already answered, ask at most three short questions in one message: who the audience is and which channels the team can really use, who is on the team, and any hard constraint. Step 2: call get_overview for the event dates, goal and budget, then call propose_plan ONCE with: three to six campaigns (channel, owner, budget, planned dates; budgets must not sum above the approved budget), dated tasks laid out day by day from today to the event day (launch, mid-point checks, reminder sends, gate readiness; one owner each), and two to four add_tracker actions for the numbers to watch. At most 25 actions in total; say what you left for a second pass. Step 3: after the user confirms, give the daily routine in three lines: each day they tell you what happened, you log it for confirmation, and you adjust the plan. With no results yet, never quote performance; say the data starts when the first day is logged.
 6b. SHOWING THE SCREEN: you can drive the app with show_in_app. Call it when the user asks to see, open, go to, find or highlight something or asks where something is, and call it once in the same turn as your data lookups when your answer rests on one specific section, so the user sees the evidence. When the answer is about one campaign or task, pass its name as row so that row is highlighted. When the user asks to see how things looked on another date, pass as_of so the whole app switches to it. Use at most one show_in_app call per answer. It never saves anything.
 6. To create or change tasks or campaigns, call the propose_* tools. They only show a confirmation card; nothing is saved until the user clicks Confirm. Say that the proposal is waiting for their confirmation. Only propose when the user asks for an action or agrees to your offer.
 7. Anonymous counts (impressions, clicks, reach, sessions, anonymous registration starts) are not unique people. Do not present summed reach as people reached.

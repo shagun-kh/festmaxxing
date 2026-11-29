@@ -12,8 +12,8 @@ await p.click('.modal .btn.primary'); await p.waitForTimeout(400); console.log('
 for (const t of ['Overview', 'Campaigns', 'Diagnose', 'Decide', 'Data', 'Brief']) { await p.click(`.tab:has-text("${t}")`); await p.waitForTimeout(250); }
 console.log('all views open, back on:', (await p.textContent('.tab.on')).trim(), '| open tasks line:', (await p.textContent('.st-next li:last-child b')));
 await p.click('.story .btn.primary'); await p.waitForSelector('.proposal', { timeout: 20000 }); console.log('plan button reached the copilot:', await p.locator('.proposal').count() > 0);
-await p.click('.menu-wrap > .btn'); await p.click('.menu button:has-text("classic")'); await p.waitForSelector('.side'); console.log('classic:', await p.locator('.app.v2').count() === 0, '| tab:', (await p.textContent('.tab.on')).trim(), '| chat kept:', await p.locator('.msg.bot').count() > 0);
-await p.click('.menu-wrap > .btn'); await p.click('.menu button:has-text("co-work")'); await p.waitForSelector('.app.v2'); console.log('back to v2:', true);
+await p.click('.menu-wrap > .btn.primary'); await p.click('.menu button:has-text("classic")'); await p.waitForSelector('.side'); console.log('classic:', await p.locator('.app.v2').count() === 0, '| tab:', (await p.textContent('.tab.on')).trim(), '| chat kept:', await p.locator('.msg.bot').count() > 0);
+await p.click('.menu-wrap > .btn.primary'); await p.click('.menu button:has-text("co-work")'); await p.waitForSelector('.app.v2'); console.log('back to v2:', true);
 await p.reload(); await p.waitForSelector('.kpis'); console.log('choice remembered:', await p.locator('.app.v2').count() === 1);
 await p.setViewportSize({ width: 390, height: 800 }); await p.reload(); await p.waitForSelector('.story'); console.log('phone: chat hidden first:', await p.locator('.copilot:visible').count() === 0, '| no sideways scroll:', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 console.log('errors:', errs.length ? errs : 'none'); await b.close();

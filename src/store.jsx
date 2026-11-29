@@ -7,7 +7,7 @@ const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
 
 const LS_KEY = 'growth-center-state-v1';
-const EMPTY = { version: 0, tasks: [], overlays: {}, settings: {}, log: [], briefs: [], experiments: [] };
+const EMPTY = { version: 0, tasks: [], overlays: {}, settings: {}, log: [], briefs: [], experiments: [], trackers: [] };
 
 // --- tiny IndexedDB helper for an uploaded workbook (too large for localStorage)
 function idb() {
@@ -46,8 +46,9 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     (async () => {
       try {
-        const up = await idbGet('uploaded');
-        if (up?.buf) { const p = parseWorkbook(up.buf); setBase({ raw: p.tables, fieldGuide: p.fieldGuide, readme: p.readme, missing: p.missing, name: `${up.name} (uploaded)`, key: `upload:${up.name}:${up.buf.byteLength}` }); } else setBase(await loadOriginal());
+        const sc = await idbGet('scratch'); const up = sc ? null : await idbGet('uploaded');
+        if (sc?.raw) { const o = await loadOriginal(); setBase({ ...o, raw: sc.raw, missing: [], name: `${sc.name} (started from scratch)`, key: sc.key }); }
+        else if (up?.buf) { const p = parseWorkbook(up.buf); setBase({ raw: p.tables, fieldGuide: p.fieldGuide, readme: p.readme, missing: p.missing, name: `${up.name} (uploaded)`, key: `upload:${up.name}:${up.buf.byteLength}` }); } else setBase(await loadOriginal());
       } catch (e) { try { setBase(await loadOriginal()); } catch (e2) { setLoadError(e2.message); } }
       // Load saved state: shared server store when configured, otherwise this browser.
       let s = readLocal();
@@ -94,7 +95,8 @@ export function StoreProvider({ children }) {
   const settings = useMemo(() => ({ ...DEFAULT_SETTINGS, ...(state.settings || {}) }), [state.settings]);
   // Opens on the day before the event when the data covers it: that is when the tool is used to decide. Otherwise the latest day.
   const eve = info?.eventStart ? addDays(info.eventStart.slice(0, 10), -1) : null;
-  const defaultAsOf = info ? (eve && eve >= info.start && eve <= info.end ? eve : info.end) : null;
+  const clampDay = (d) => (d < info.start ? info.start : d > info.end ? info.end : d);
+  const defaultAsOf = info ? (base?.key.startsWith('scratch:') ? clampDay(todayIso()) : eve && eve >= info.start && eve <= info.end ? eve : info.end) : null;
   const effAsOf = info ? (asOf && asOf >= info.start && asOf <= info.end ? asOf : defaultAsOf) : null;
   const snapshot = useMemo(() => (tables && effAsOf ? computeSnapshot(tables, effAsOf, settings) : null), [tables, effAsOf, settings]);
   const series = useMemo(() => (tables ? computeSeries(tables) : null), [tables]);
@@ -130,6 +132,10 @@ export function StoreProvider({ children }) {
             if (a.type === 'create_task') next = { ...next, tasks: [{ id: `T-${stamp}-${++n}`, ...a.task, source: 'copilot', brief_id: briefId, created_at: now }, ...next.tasks] };
             if (a.type === 'update_task') next = { ...next, tasks: next.tasks.map((t) => (t.id === a.task_id ? { ...t, ...a.changes, updated_at: now } : t)) };
             if (a.type === 'update_settings') next = { ...next, settings: { ...next.settings, ...a.changes } };
+            if (a.type === 'add_tracker') next = { ...next, trackers: [...(next.trackers || []), { id: `K-${stamp}-${++n}`, ...a.tracker, created_at: now }] };
+            if (a.type === 'log_daily_result') { const cur = (next.overlays?.[key] || {})[`daily|${a.row.activity_id}`] || tables.daily.find((d) => d.activity_id === a.row.activity_id) || {}; next = setOverlay(next, `daily|${a.row.activity_id}`, { ...cur, ...a.row }); }
+            if (a.type === 'create_experiment') next = { ...next, experiments: [{ id: `X-${stamp}-${++n}`, ...a.experiment, created_at: now, updated_at: now }, ...(next.experiments || [])] };
+            if (a.type === 'set_target') next = setOverlay(next, `targets|${a.row.target_version}`, a.row);
           }
           const brief = { id: briefId, created_at: now, title: plan.title, objective: plan.objective, summary: plan.summary, success_metrics: plan.success_metrics, assumptions: plan.assumptions, risks: plan.risks, actions: acts.map((a) => ({ type: a.type, label: a.label, detail: a.detail })) };
           return { ...next, briefs: [brief, ...(next.briefs || [])] };
@@ -143,6 +149,8 @@ export function StoreProvider({ children }) {
         return id;
       },
       deleteExperiment(id) { mutate((p) => ({ ...p, experiments: (p.experiments || []).filter((e) => e.id !== id) }), `Experiment ${id} deleted`); },
+      addTracker(t) { const id = `K-${Date.now().toString(36).toUpperCase()}`; mutate((p) => ({ ...p, trackers: [...(p.trackers || []), { id, ...t, created_at: new Date().toISOString() }] }), `Tracker added: ${t.label}`); return id; },
+      deleteTracker(id) { mutate((p) => ({ ...p, trackers: (p.trackers || []).filter((t) => t.id !== id) }), `Tracker ${id} removed`); },
       deleteBrief(id) { mutate((p) => ({ ...p, briefs: (p.briefs || []).filter((b) => b.id !== id) }), `Brief ${id} removed`); },
       resetEdits() { mutate((p) => ({ ...p, overlays: { ...p.overlays, [key]: {} } }), 'All data edits for this dataset were reset'); },
       resetEverything() { mutate(() => ({ ...EMPTY }), 'Workspace reset'); },
@@ -153,11 +161,23 @@ export function StoreProvider({ children }) {
         const need = ['Campaigns', 'People', 'Registrations'];
         const miss = p.missing.filter((m) => need.includes(m));
         if (miss.length) throw new Error(`This workbook is missing required sheets: ${miss.join(', ')}. Expected sheets: ${Object.values(TABLES).map((d) => d.sheet).join(', ')}.`);
-        await idbSet('uploaded', { buf, name: file.name });
+        await idbSet('scratch', null); await idbSet('uploaded', { buf, name: file.name });
         setBase({ raw: p.tables, fieldGuide: p.fieldGuide, readme: p.readme, missing: p.missing, name: `${file.name} (uploaded)`, key: `upload:${file.name}:${buf.byteLength}` });
         setAsOfRaw(null); notify(`Loaded ${file.name}. All analytics now use it.`);
       },
-      async useOriginal() { await idbSet('uploaded', null); setBase(await loadOriginal()); setAsOfRaw(null); notify('Back on the original dataset.'); },
+      // Start from scratch: an empty workbook holding only the event and its goals. Everything else is added in the app.
+      async startScratch({ name, start, end, goal, regGoal, budget }) {
+        const today = todayIso(); const from = today < start ? today : start;
+        const raw = Object.fromEntries(Object.keys(TABLES).map((k) => [k, []]));
+        raw.event = [{ event_name: name, history_start: `${from}T00:00:00`, history_end: `${end}T00:00:00`, event_starts_at: `${start}T10:00:00`, event_ends_at: `${end}T20:00:00`, timezone: 'Asia/Kolkata', currency: 'INR' }];
+        raw.targets = [{ target_version: 'Launch plan', effective_at: `${from}T00:00:00`, identified_external_people_goal: null, registration_goal: regGoal, unique_external_visitors_goal: goal, marketing_budget_inr: budget }];
+        const k = `scratch:${Date.now().toString(36)}`; await idbSet('scratch', { raw, name, key: k });
+        mutate(() => ({ ...EMPTY }), `Started from scratch: ${name}`);
+        setBase({ ...base, raw, missing: [], name: `${name} (started from scratch)`, key: k }); setAsOfRaw(null); notify(`${name} created. The copilot will guide you from here.`);
+      },
+      // Reset: back to the original demo data with no saved tasks, edits, plans, trackers or settings.
+      async resetAll() { await idbSet('scratch', null); await idbSet('uploaded', null); mutate(() => ({ ...EMPTY }), 'Dashboard reset'); setBase(await loadOriginal()); setAsOfRaw(null); notify('Dashboard reset to the original demo data.'); },
+      async useOriginal() { await idbSet('scratch', null); await idbSet('uploaded', null); setBase(await loadOriginal()); setAsOfRaw(null); notify('Back on the original dataset.'); },
     };
   }, [base, tables, mutate, notify, loadOriginal]);
 
