@@ -138,6 +138,8 @@ export function StoreProvider({ children }) {
       resetEdits() { mutate((p) => ({ ...p, overlays: { ...p.overlays, [key]: {} } }), 'All data edits for this dataset were reset'); },
       resetEverything() { mutate(() => ({ ...EMPTY }), 'Workspace reset'); },
       async uploadWorkbook(file) {
+        if (!/\.(xlsx|xls)$/i.test(file.name)) throw new Error('Please choose an Excel workbook (.xlsx or .xls).');
+        if (file.size > 25 * 1024 * 1024) throw new Error('That workbook is larger than 25 MB. Please upload a smaller file.');
         const buf = await file.arrayBuffer(); const p = parseWorkbook(buf);
         const need = ['Campaigns', 'People', 'Registrations'];
         const miss = p.missing.filter((m) => need.includes(m));

@@ -78,6 +78,15 @@ React 18, Vite 6, Chart.js 4, SheetJS (xlsx parsing in the browser), Google Gemi
 - `scripts/tools-test.mjs`: every copilot tool, including a query for a field that does not exist (returns a "data cannot answer" error to the model).
 - `scripts/e2e.mjs`, `scripts/e2e2.mjs`: browser tests of all tabs, chat to task with confirmation, persistence across reload, workbook upload, record edit, daily result logging, restore original.
 
+## Security
+
+- Response headers (`vercel.json`): a Content-Security-Policy that only allows this site's own scripts and data, plus `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, a strict referrer policy and a locked-down permissions policy. Vercel adds HSTS.
+- The model API key lives only in the server function and is never sent to the browser. No secrets are in the repository or its history.
+- `/api/chat` refuses cross-site requests, malformed conversations, tools that are not this app's and any system prompt other than this app's, so the key cannot be used as a general chatbot. `/api/state` refuses cross-site writes and anything that is not the app's saved-state shape or is over 2 MB.
+- Chatbot output is HTML-escaped before the small markdown renderer runs, so model or data text cannot inject markup.
+- Uploaded workbooks are parsed in the visitor's own browser and never sent to the server; uploads are limited to .xlsx/.xls and 25 MB.
+- Known and accepted: the `xlsx` package on npm has two published advisories (prototype pollution, ReDoS) that only matter when a user opens a hostile workbook in their own browser. The patched build is distributed outside npm. There is no login, so anyone with the link can use the copilot and, when shared storage is on, edit the shared state.
+
 ## Design
 
 The interface borrows the visual language of risalabs.ai as a nod to the brief: black, white and one electric blue, square corners, hairline rules, Geist with Geist Mono uppercase labels. It is a student submission and not a RISA product; no RISA logo or assets are used. An earlier pass followed the unslop design guidance by Damir Sokolovsky (CC BY 4.0).
