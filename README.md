@@ -6,7 +6,7 @@ A working analytics dashboard, campaign and task manager, and an embedded AI ana
 
 | Tab | Brief requirement | What it does |
 |---|---|---|
-| Measure | Measure performance | Funnel, targets vs actuals (with the target plan in force on the date), budget, show rate, cost per attendee, pace and projection, registration status, gate check-ins |
+| Overview | Measure performance | Funnel, targets vs actuals (with the target plan in force on the date), budget, show rate, cost per attendee, pace and projection, registration status, gate check-ins |
 | Campaigns | Campaign KPIs | Per-campaign spend, conversions, show rate, cost per registration and attendee, opt-outs, scale/fix/stop signal, detail with weekly trend |
 | Diagnose | Diagnose performance | Bottlenecks ranked by people lost versus the portfolio-average conversion, conversion matrix, trends, "what changed" period comparison |
 | Decide | Support decisions | Scale / fix / stop signals with evidence and editable thresholds, budget re-allocation planner |

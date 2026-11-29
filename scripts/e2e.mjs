@@ -12,7 +12,7 @@ await p.fill('.cp-in textarea', 'How many attended?'); await p.click('.cp-in but
 await p.fill('.cp-in textarea', 'make a task'); await p.click('.cp-in button'); await p.waitForSelector('.proposal'); await p.click('.proposal .btn.primary'); await p.waitForTimeout(300);
 await p.click('.tab:text-is("Manage")'); await p.waitForTimeout(300); console.log('TASK ROW:', (await p.textContent('.tbl tbody tr')).slice(0, 120)); await shot('3-manage-task');
 // as-of
-await p.fill('.asof input[type=date]', '2025-03-15'); await p.click('.tab:text-is("Measure")'); await p.waitForTimeout(400); await shot('4-asof'); console.log('TILES:', (await p.textContent('.tiles')).slice(0, 300));
+await p.fill('.asof input[type=date]', '2025-03-15'); await p.click('.tab:text-is("Overview")'); await p.waitForTimeout(400); await shot('4-asof'); console.log('TILES:', (await p.textContent('.tiles')).slice(0, 300));
 // reload persistence
 await p.reload(); await p.waitForSelector('.tiles'); await p.click('.tab:text-is("Manage")'); console.log('AFTER RELOAD:', (await p.textContent('.tbl tbody tr')).slice(0, 60));
 console.log(errs.length ? errs.join('\n') : 'no errors'); await b.close();

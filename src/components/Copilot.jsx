@@ -91,7 +91,7 @@ export default function Copilot({ onClose, goManage }) {
 
   return (
     <aside className="copilot" aria-label="AI growth copilot">
-      <div className="cp-h"><div><b>Growth Analyst & Copilot</b><div className="muted small">Answers from the live data as of {dfmt(s.asOf)}</div></div><div className="row"><button className="btn sm" onClick={() => { convo.current = []; events.current = []; setItems([]); }}>New chat</button><button className="btn sm ghost" onClick={onClose} aria-label="Close copilot">✕</button></div></div>
+      <div className="cp-h"><div><b>Growth Analyst &amp; Copilot</b><div className="muted small">Answers from the live data as of {dfmt(s.asOf)}</div></div><div className="row"><button className="btn sm" onClick={() => { convo.current = []; events.current = []; setItems([]); }}>New chat</button><button className="btn sm ghost" onClick={onClose} aria-label="Close copilot">✕</button></div></div>
       <div className="cp-msgs">
         {!items.length && <div><p className="muted small mb">Ask about performance, compare campaigns, test a what-if, or turn an insight into a task. I only use this app's current data, show which data I read, and tell you when the data can't answer.</p><div className="chips">{SUGGEST.map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}</div></div>}
         {items.map((it, i) => {

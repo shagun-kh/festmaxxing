@@ -74,11 +74,12 @@ function DailyForm({ onClose }) {
   );
 }
 
-export default function Manage({ draft, clearDraft }) {
+export default function Manage({ draft, clearDraft, action, clearAction }) {
   const s = useStore();
   const { state, tables, snapshot, today } = s;
   const [form, setForm] = useState(null); const [campForm, setCampForm] = useState(null); const [daily, setDaily] = useState(false);
   const [fStatus, setFStatus] = useState('open'); const [fOwner, setFOwner] = useState('');
+  useEffect(() => { if (action) { if (action === 'campaign') setCampForm({ isNew: true }); if (action === 'daily') setDaily(true); clearAction(); } }, [action, clearAction]);
   useEffect(() => { if (draft) { setForm({ initial: draft, isNew: true }); clearDraft(); } }, [draft, clearDraft]);
   const cname = (id) => tables.campaigns.find((c) => c.campaign_id === id)?.campaign_name || (id ? id : '–');
   let tasks = state.tasks;
@@ -95,7 +96,7 @@ export default function Manage({ draft, clearDraft }) {
         <button className="btn primary" onClick={() => setForm({ initial: {}, isNew: true })}>+ New task</button></div>}>
         <div className="table-wrap"><table className="tbl"><thead><tr><th>Task</th><th>Campaign</th><th>Owner</th><th>Due</th><th>Priority</th><th>Status</th><th /></tr></thead>
           <tbody>{tasks.map((t) => <tr key={t.id}>
-            <td style={{ maxWidth: 380 }}><b>{t.title}</b> {t.source === 'copilot' && <Chip tone="info">via copilot</Chip>}{t.rationale && <div className="muted small">{t.rationale}</div>}{t.success_metric && <div className="small">Success: {t.success_metric}</div>}</td>
+            <td style={{ maxWidth: 420, minWidth: 260 }}><b>{t.title}</b> {t.source === 'copilot' && <Chip tone="info">via copilot</Chip>}{t.rationale && <div className="muted small">{t.rationale}</div>}{t.success_metric && <div className="small">Success: {t.success_metric}</div>}</td>
             <td>{cname(t.campaign_id)}</td><td>{t.owner_name || '–'}</td>
             <td>{dfmt(t.due_date)} {overdue(t) && <Chip tone="bad">! overdue</Chip>}</td>
             <td><Chip tone={PTONE[t.priority]}>{t.priority}</Chip></td>
