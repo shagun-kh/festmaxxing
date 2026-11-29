@@ -3,7 +3,7 @@
 // navigation; it never saves anything.
 import { speak, hush } from './voice.js';
 
-const TAB_LABEL = { overview: 'Overview', campaigns: 'Campaigns', diagnose: 'Diagnose', decide: 'Decide', manage: 'Manage', data: 'Data' };
+const TAB_LABEL = { brief: 'Brief', overview: 'Overview', campaigns: 'Campaigns', diagnose: 'Diagnose', decide: 'Decide', manage: 'Manage', data: 'Data' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9₹%]+/g, ' ').trim();
 let run = 0; let ptr = null; let hideTimer = null; let lit = [];
@@ -72,7 +72,8 @@ async function stepCore({ tab, section, row, selector }, id) {
 
 // Runs one or more { tab, section, row } stops in order. A new call cancels the one in progress.
 export async function guide(stops, { before } = {}) {
-  const list = (Array.isArray(stops) ? stops : [stops]).filter(Boolean); if (!list.length || typeof document === 'undefined') return;
+  const hasBrief = typeof document !== 'undefined' && [...document.querySelectorAll('.tab')].some((b) => b.textContent.trim().startsWith('Brief'));
+  const list = (Array.isArray(stops) ? stops : [stops]).filter((x) => x && (x.tab !== 'brief' || hasBrief)); // the classic layout has no Brief if (!list.length || typeof document === 'undefined') return;
   const id = ++run; clearTimeout(hideTimer); clear();
   try {
     if (before) await before({ moveTo, click, sleep });
@@ -83,7 +84,8 @@ export async function guide(stops, { before } = {}) {
 
 // A spoken walk through the app for a first-time user. The lines describe the interface only; no data is quoted.
 export const TOUR = [
-  { tab: 'overview', section: 'Verified attendees', say: 'Welcome. This is the overview. The black ticket is the number that matters: people who actually attended, against the goal.' },
+  { tab: 'brief', section: 'Will we hit the goal?', say: 'Welcome. This is the brief. It answers three questions from the data: will we hit the goal, what is holding us back, and what to do next.' },
+  { tab: 'overview', section: 'Verified attendees', say: 'This is the overview, with every metric behind the brief. The black ticket is the number that matters: people who actually attended, against the goal.' },
   { selector: '.asof', say: 'This date is a time machine. Every chart, signal and answer is computed as of the day you pick here.' },
   { tab: 'campaigns', section: 'Campaign performance', say: 'Campaigns shows spend, conversions and cost for every campaign, with a scale, fix or stop signal. Click a row for its detail.' },
   { tab: 'diagnose', section: 'Biggest bottlenecks', say: 'Diagnose ranks where people drop out of the funnel, so you know what to fix first.' },

@@ -1,7 +1,7 @@
 // Copilot pointer: asking to be shown something opens the tab and highlights the section and row.
 import { createRequire } from 'module'; const { chromium } = createRequire('/')('playwright');
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1600, height: 1000 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
-await p.goto(process.argv[2] || 'http://localhost:3000'); await p.waitForSelector('.kpis');
+await p.goto(process.argv[2] || 'http://localhost:3000/?v=1'); await p.waitForSelector('.kpis');
 await p.fill('.cp-in textarea', 'Show me which campaign to cut'); await p.click('.cp-in button');
 await p.waitForSelector('tr.guide-hl', { timeout: 15000 }); await p.waitForTimeout(700);
 console.log('tab:', await p.textContent('.tab.on'), '| card lit:', await p.textContent('.card.guide-hl h3'), '| row lit:', (await p.textContent('tr.guide-hl')).slice(0, 40), '| pointer:', await p.evaluate(() => document.querySelector('.guide-ptr')?.classList.contains('on')));

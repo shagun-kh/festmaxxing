@@ -1,7 +1,7 @@
 // Copilot plan: describe a strategy, confirm once, check campaigns, tasks, thresholds and the brief were saved.
 import { createRequire } from 'module'; const { chromium } = createRequire('/')('playwright');
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1600, height: 1000 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-await p.goto('http://localhost:3000'); await p.waitForSelector('.kpis');
+await p.goto('http://localhost:3000/?v=1'); await p.waitForSelector('.kpis');
 await p.fill('.cp-in textarea', 'Here is my strategy: pause creators and push hostels'); await p.click('.cp-in button');
 await p.waitForSelector('.proposal.plan'); console.log('CARD:', (await p.textContent('.proposal.plan')).slice(0, 260));
 await p.screenshot({ path: '/tmp/shots/plan-card.png' });

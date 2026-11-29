@@ -3,7 +3,7 @@ const shots = process.argv[2] || '/tmp/shots';
 import fs from 'fs'; fs.mkdirSync(shots, { recursive: true });
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1500, height: 950 } });
 const errs = []; p.on('pageerror', (e) => errs.push('PAGEERR ' + e.message)); p.on('console', (m) => m.type() === 'error' && errs.push('CONSOLE ' + m.text()));
-await p.goto('http://localhost:3000'); await p.waitForSelector('.kpis', { timeout: 20000 });
+await p.goto('http://localhost:3000/?v=1'); await p.waitForSelector('.kpis', { timeout: 20000 });
 const shot = async (n) => p.screenshot({ path: `${shots}/${n}.png`, fullPage: false });
 await shot('1-overview');
 for (const t of ['Campaigns', 'Diagnose', 'Decide', 'Manage', 'Data']) { await p.click(`.tab:text-is("${t}")`); await p.waitForTimeout(400); await shot(`2-${t}`); }

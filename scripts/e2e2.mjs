@@ -2,7 +2,7 @@ import { createRequire } from 'module'; const { chromium } = createRequire('/')(
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1500, height: 950 } });
 const errs = []; p.on('pageerror', (e) => errs.push('PAGEERR ' + e.message)); p.on('console', (m) => m.type() === 'error' && errs.push('CONSOLE ' + m.text()));
 p.on('dialog', (d) => d.accept());
-await p.goto('http://localhost:3000'); await p.waitForSelector('.kpis');
+await p.goto('http://localhost:3000/?v=1'); await p.waitForSelector('.kpis');
 const tile = async () => (await p.textContent('.kpis')).slice(0, 60);
 console.log('orig', await tile());
 await p.click('.tab:text-is("Data")'); await p.setInputFiles('input[type=file]', '/tmp/claude-0/-home-user/63acad5d-d239-5445-9965-23927cf6c9b2/scratchpad/changed.xlsx'); await p.waitForTimeout(1500);

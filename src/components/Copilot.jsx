@@ -111,6 +111,10 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
     } finally { setBusy(false); setStatus(''); }
   }
 
+  // Buttons elsewhere in the app can hand the copilot a question (see ask() in pages/Brief.jsx).
+  const sendRef = useRef(send); sendRef.current = send; const busyRef = useRef(busy); busyRef.current = busy;
+  useEffect(() => { const h = (e) => { const t = String(e.detail || ''); if (!t) return; if (busyRef.current) setInput(t); else sendRef.current(t); }; window.addEventListener('gc-ask', h); return () => window.removeEventListener('gc-ask', h); }, []);
+
   function decide(id, ok) {
     const it = items.find((x) => x.id === id); if (!it || it.status !== 'pending') return;
     let msg;

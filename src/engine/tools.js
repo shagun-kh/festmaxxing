@@ -158,11 +158,11 @@ export const TOOL_DEFS = [
   },
   {
     name: 'show_in_app',
-    description: "Drive the app's screen for the user: an on-screen pointer opens a tab, scrolls to a section and highlights it (and optionally one row in it). Use it when the user asks to see, open, go to, find, point at or highlight something, or asks where something is, and also once alongside an answer whose evidence sits in one specific section. It can also change the app's as-of date. It only navigates; it never saves data. Sections by tab. overview: Verified attendees, Registrations, Spend against budget, Metric tree, Attendees by campaign, Campaign signals, Open tasks, Identified funnel, Registration status, Targets vs actuals, Awareness activity, Registrations vs goal, Spend vs approved budget, Attendance at the gate. campaigns: Campaign performance, Cost per verified attendee, Share of spend vs share of outcome. diagnose: Biggest bottlenecks, Conversion matrix, Trend, What changed. decide: Scale fix or stop, Thresholds and assumptions, Budget re-allocation planner. manage: Tasks and action items, Experiments, Activation briefs, Campaigns, Team workload, Activity log. data: Dataset in use, Records.",
+    description: "Drive the app's screen for the user: an on-screen pointer opens a tab, scrolls to a section and highlights it (and optionally one row in it). Use it when the user asks to see, open, go to, find, point at or highlight something, or asks where something is, and also once alongside an answer whose evidence sits in one specific section. It can also change the app's as-of date. It only navigates; it never saves data. Sections by tab. brief (the summary page; only use it when the user asks for the summary or the brief): Will we hit the goal?, What is holding us back?, What do we do next?. overview: Verified attendees, Registrations, Spend against budget, Metric tree, Attendees by campaign, Campaign signals, Open tasks, Identified funnel, Registration status, Targets vs actuals, Awareness activity, Registrations vs goal, Spend vs approved budget, Attendance at the gate. campaigns: Campaign performance, Cost per verified attendee, Share of spend vs share of outcome. diagnose: Biggest bottlenecks, Conversion matrix, Trend, What changed. decide: Scale fix or stop, Thresholds and assumptions, Budget re-allocation planner. manage: Tasks and action items, Experiments, Activation briefs, Campaigns, Team workload, Activity log. data: Dataset in use, Records.",
     parameters: {
       type: 'object',
       properties: {
-        tab: { type: 'string', enum: ['overview', 'campaigns', 'diagnose', 'decide', 'manage', 'data'] },
+        tab: { type: 'string', enum: ['brief', 'overview', 'campaigns', 'diagnose', 'decide', 'manage', 'data'] },
         section: { type: 'string', description: 'Section title on that tab, from the list above.' },
         row: { type: 'string', description: 'Optional text of one row to highlight inside the section, for example a campaign name or a task title.' },
         as_of: { type: 'string', description: 'Optional YYYY-MM-DD: also set the app-wide as-of date, when the user asks to view another date.' },
@@ -307,10 +307,10 @@ export function executeTool(name, args = {}, ctx) {
     case 'start_tour': {
       if (!ctx.tour) return { status: 'not_available', message: 'The tour cannot run here. Describe the tabs in words instead.' };
       ctx.tour();
-      return { status: 'tour_started', stops: ['Overview', 'As-of date', 'Campaigns', 'Diagnose', 'Decide', 'Manage', 'Data', 'Copilot'], message: 'The guided tour is now running on screen with captions. Reply with one short sentence saying the tour has started and that any click stops it. Do not describe the tabs yourself.' };
+      return { status: 'tour_started', stops: ['Brief', 'Overview', 'As-of date', 'Campaigns', 'Diagnose', 'Decide', 'Manage', 'Data', 'Copilot'], message: 'The guided tour is now running on screen with captions. Reply with one short sentence saying the tour has started and that any click stops it. Do not describe the tabs yourself.' };
     }
     case 'show_in_app': {
-      const tabs = ['overview', 'campaigns', 'diagnose', 'decide', 'manage', 'data'];
+      const tabs = ['brief', 'overview', 'campaigns', 'diagnose', 'decide', 'manage', 'data'];
       if (!tabs.includes(args.tab)) throw new Error(`tab must be one of ${tabs.join(', ')}.`);
       let asOf;
       if (args.as_of) { const info = datasetInfo(ctx.tables); const d = String(args.as_of).slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < info.start || d > info.end) throw new Error(`as_of must be a date between ${info.start} and ${info.end}.`); asOf = d; }
