@@ -41,6 +41,8 @@ const titleOf = (el) => el.querySelector('h3, .tile-l, span')?.textContent || ''
 function caption(text) {
   let c = document.querySelector('.guide-cap'); if (!text) { c?.classList.remove('on'); return; }
   if (!c) { c = document.createElement('div'); c.className = 'guide-cap'; c.setAttribute('role', 'status'); document.body.appendChild(c); }
+  const m = document.querySelector('.content')?.getBoundingClientRect(); // centred under the canvas, so it never covers the chat box
+  if (m && m.width > 320) { c.style.left = `${m.left + m.width / 2}px`; c.style.maxWidth = `${Math.min(760, m.width - 32)}px`; c.style.width = 'max-content'; } else { c.style.left = ''; c.style.maxWidth = ''; c.style.width = ''; }
   c.textContent = text; c.classList.add('on');
 }
 function cancel() { run++; hush(); clearTimeout(hideTimer); clear(); caption(''); ptr?.classList.remove('on'); hush(); }
