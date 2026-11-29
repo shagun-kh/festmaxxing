@@ -189,3 +189,15 @@ input, select, textarea { border-color: #8c8c8c; } input:focus, select:focus, te
 .brief { border-bottom: 1px solid var(--line-2); padding: 12px 0; font-size: 13px; } .brief:first-child { padding-top: 0; } .brief:last-child { border-bottom: 0; } .brief summary { cursor: pointer; display: flex; gap: 12px; align-items: baseline; } .brief summary b { font-weight: 500; }
 .brief p { margin: 8px 0 0; } .brief ul, .brief ol { margin: 8px 0; padding-left: 20px; } .brief li b { font-weight: 500; }
 .chips button { white-space: normal; }
+/* copilot pointer and highlight */
+.guide-ptr { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; opacity: 0; transition: transform .6s var(--ease), opacity .2s var(--ease); display: flex; align-items: flex-start; }
+.guide-ptr.on { opacity: 1; } .guide-ptr svg { fill: var(--brand); stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; flex: none; transition: transform .15s var(--ease); transform-origin: 4px 2px; }
+.guide-ptr.click svg { transform: scale(.78); }
+.guide-ptr span { margin: 16px 0 0 -2px; background: var(--brand); color: #fff; font: 400 10px var(--mono); text-transform: uppercase; letter-spacing: .06em; padding: 2px 6px; }
+.guide-hl { outline: 2px solid var(--brand) !important; outline-offset: 2px; animation: guide-pulse 1.2s var(--ease) 2; position: relative; z-index: 1; }
+tr.guide-hl td { background: var(--brand-soft) !important; } tr.guide-hl { outline-offset: -2px; }
+@keyframes guide-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(15,91,255,0); } 50% { box-shadow: 0 0 0 8px rgba(15,91,255,.18); } }
+@media (prefers-reduced-motion: reduce) { .guide-ptr { transition: opacity .2s; } .guide-hl { animation: none; } }
+.guide-cap { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 8px); max-width: min(640px, calc(100vw - 32px)); background: #000; color: #fff; padding: 12px 16px; font-size: 14px; line-height: 1.4; z-index: 89; opacity: 0; pointer-events: none; transition: opacity .2s var(--ease), transform .2s var(--ease); border-left: 3px solid var(--brand); }
+.guide-cap.on { opacity: 1; transform: translate(-50%, 0); }
+.btn.voice-on { background: var(--brand); border-color: var(--brand); color: #fff; }

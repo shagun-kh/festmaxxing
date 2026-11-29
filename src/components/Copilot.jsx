@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { TOOL_DEFS, executeTool, systemPrompt } from '../engine/tools.js';
 import { dfmt } from '../format.js';
+import { guide, TOUR } from '../guide.js';
+import { speak, speakable, voiceOn, setVoice, onVoiceChange, voiceSupported } from '../voice.js';
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*(?!\s)([^*]+?)\*(?=[\s).,;:!?]|$)/g, '$1<i>$2</i>').replace(/`([^`]+)`/g, '<code>$1</code>');
@@ -29,18 +31,21 @@ export function md(src) {
 }
 
 const MAX_CHARS = 2000;
+const TABS = { overview: 'Overview', campaigns: 'Campaigns', diagnose: 'Diagnose', decide: 'Decide', manage: 'Manage', data: 'Data' };
 function clientId() { try { let id = localStorage.getItem('gc-client-id'); if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('gc-client-id', id); } return id; } catch { return ''; } }
-const SUGGEST = ['Are we on track for the attendee target?', 'Which campaigns should we scale, fix or stop, and why?', 'Where is the biggest bottleneck in the funnel?', 'What would you do with the unspent budget?', 'Execute this plan: stop the weakest campaign, put its budget behind the two cheapest, and give each owner a task for this week'];
+const SUGGEST = ['Are we on track for the attendee target?', 'Which campaigns should we scale, fix or stop, and why?', 'Where is the biggest bottleneck in the funnel?', 'Show me which campaign to cut and why', 'Execute this plan: stop the weakest campaign, put its budget behind the two cheapest, and give each owner a task for this week'];
 const LABEL = { plan: 'Plan', task: 'New task', task_update: 'Task update', campaign_change: 'Campaign change' };
 
 export default function Copilot({ onClose, goManage }) {
   const s = useStore();
   const [items, setItems] = useState([]); // UI timeline: {type:'user'|'bot'|'proposal'|'error', ...}
-  const [busy, setBusy] = useState(false); const [status, setStatus] = useState(''); const [input, setInput] = useState(''); const [left, setLeft] = useState(null);
+  const [busy, setBusy] = useState(false); const [status, setStatus] = useState(''); const [input, setInput] = useState(''); const [left, setLeft] = useState(null); const [voice, setVoiceState] = useState(voiceOn());
+  useEffect(() => onVoiceChange(setVoiceState), []);
+  const startTour = () => { if (voiceSupported()) setVoice(true); setTimeout(() => guide(TOUR), 150); };
   const convo = useRef([]); const events = useRef([]); const live = useRef(s); live.current = s; const end = useRef(); const pid = useRef(0);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [items, busy]);
 
-  const ctx = (proposals) => { const c = live.current; return { tables: c.tables, asOf: c.asOf, settings: c.settings, tasks: c.state.tasks, fieldGuide: c.base.fieldGuide, readme: c.base.readme, dupes: c.dupes, datasetName: c.base.name, editCount: c.editCount, today: c.today, propose: (p) => { const id = `P${++pid.current}`; proposals.push({ type: 'proposal', id, status: 'pending', ...p }); return id; } }; };
+  const ctx = (proposals) => { const c = live.current; return { tables: c.tables, asOf: c.asOf, settings: c.settings, tasks: c.state.tasks, fieldGuide: c.base.fieldGuide, readme: c.base.readme, dupes: c.dupes, datasetName: c.base.name, editCount: c.editCount, today: c.today, tour: () => { setTimeout(() => guide(TOUR), 300); }, show: ({ tab, section, row, asOf }) => guide({ tab, section, row, say: `${asOf && asOf !== c.asOf ? `Setting the date to ${dfmt(asOf)}. ` : ''}Opening ${TABS[tab]}${section ? `, ${section}` : ''}${row ? `. Here is ${row}` : ''}.` }, asOf && asOf !== c.asOf ? { before: async ({ moveTo, click }) => { const el = document.querySelector('.asof'); if (el) { await moveTo(el, 'center'); await click(); } c.setAsOf(asOf); await new Promise((r) => setTimeout(r, 350)); } } : {}), propose: (p) => { const id = `P${++pid.current}`; proposals.push({ type: 'proposal', id, status: 'pending', ...p }); return id; } }; };
 
   async function send(text) {
     if (!text.trim() || busy) return;
@@ -57,7 +62,7 @@ export default function Copilot({ onClose, goManage }) {
         if (!res.ok || out.error) { const err = new Error(out.error || `AI service error ${res.status}`); err.limit = out.limit; throw err; }
         if (out.remaining != null) setLeft(out.remaining);
         convo.current.push({ role: 'assistant', text: out.text, toolCalls: out.toolCalls, raw: out.raw });
-        if (!out.toolCalls?.length) { setItems((p) => [...p, { type: 'bot', text: out.text || '(no answer)', trace, asOf: c.asOf }, ...proposals]); return; }
+        if (!out.toolCalls?.length) { setItems((p) => [...p, { type: 'bot', text: out.text || '(no answer)', trace, asOf: c.asOf }, ...proposals]); if (voiceOn() && out.text) speak(speakable(out.text), { queue: true }); return; }
         const results = [];
         for (const call of out.toolCalls) {
           setStatus(`Reading data: ${call.name.replace(/_/g, ' ')}…`);
@@ -82,10 +87,12 @@ export default function Copilot({ onClose, goManage }) {
     let msg;
     if (ok) {
       const p = it.payload; const st = live.current;
-      if (it.kind === 'task') { const tid = st.addTask(p, 'copilot'); msg = `User CONFIRMED proposal ${id}: task ${tid} "${p.title}" was created.`; st.notify('Task created. See the Manage tab.'); }
-      if (it.kind === 'task_update') { st.updateTask(p.task_id, p.changes); msg = `User CONFIRMED proposal ${id}: task ${p.task_id} updated.`; st.notify('Task updated'); }
-      if (it.kind === 'campaign_change') { const cur = st.tables.campaigns.find((c) => c.campaign_id === p.campaign_id); st.upsertRow('campaigns', { ...cur, ...p.changes }, `Campaign ${p.campaign_name} changed via copilot: ${Object.entries(p.changes).map(([k, v]) => `${k}=${v}`).join(', ')}`); msg = `User CONFIRMED proposal ${id}: campaign ${p.campaign_id} updated.`; st.notify('Campaign updated'); }
-      if (it.kind === 'plan') { const on = p.actions.filter((a) => a.on !== false); if (!on.length) return; const r = st.executePlan(p); msg = `User CONFIRMED plan ${id} "${p.title}": ${r.done.length} of ${p.actions.length} actions were executed and saved (${r.done.join('; ')}). Brief ${r.briefId} is stored on the Manage tab. Call the data tools again before quoting any campaign, task or threshold.`; st.notify(`Plan executed: ${r.done.length} change${r.done.length === 1 ? '' : 's'} saved`); }
+      const tour = [];
+      if (it.kind === 'task') { const tid = st.addTask(p, 'copilot'); msg = `User CONFIRMED proposal ${id}: task ${tid} "${p.title}" was created.`; st.notify('Task created. See the Manage tab.'); tour.push({ tab: 'manage', section: 'Tasks and action items', row: p.title, say: 'Saved. Here is the task on the Manage tab.' }); }
+      if (it.kind === 'task_update') { st.updateTask(p.task_id, p.changes); msg = `User CONFIRMED proposal ${id}: task ${p.task_id} updated.`; st.notify('Task updated'); tour.push({ tab: 'manage', section: 'Tasks and action items', row: p.title }); }
+      if (it.kind === 'campaign_change') { const cur = st.tables.campaigns.find((c) => c.campaign_id === p.campaign_id); st.upsertRow('campaigns', { ...cur, ...p.changes }, `Campaign ${p.campaign_name} changed via copilot: ${Object.entries(p.changes).map(([k, v]) => `${k}=${v}`).join(', ')}`); msg = `User CONFIRMED proposal ${id}: campaign ${p.campaign_id} updated.`; st.notify('Campaign updated'); tour.push({ tab: 'manage', section: 'Campaigns', row: p.campaign_name, say: `Saved. Here is ${p.campaign_name} with the change.` }); }
+      if (it.kind === 'plan') { const on = p.actions.filter((a) => a.on !== false); if (!on.length) return; const r = st.executePlan(p); msg = `User CONFIRMED plan ${id} "${p.title}": ${r.done.length} of ${p.actions.length} actions were executed and saved (${r.done.join('; ')}). Brief ${r.briefId} is stored on the Manage tab. Call the data tools again before quoting any campaign, task or threshold.`; st.notify(`Plan executed: ${r.done.length} change${r.done.length === 1 ? '' : 's'} saved`); const c1 = on.find((a) => a.type === 'create_campaign' || a.type === 'update_campaign'); const t1 = on.find((a) => a.type === 'create_task'); if (c1) tour.push({ tab: 'manage', section: 'Campaigns', row: c1.row?.campaign_name || c1.label.replace(/^Update /, ''), say: `Done. I saved ${r.done.length} change${r.done.length === 1 ? '' : 's'}. Here is the campaign I changed.` }); if (t1) tour.push({ tab: 'manage', section: 'Tasks and action items', row: t1.task.title, say: 'Here are the new tasks, each with an owner and a due date.' }); if (on.some((a) => a.type === 'update_settings')) tour.push({ tab: 'decide', section: 'Thresholds and assumptions', say: 'The threshold is updated here, and every signal now uses it.' }); tour.push({ tab: 'manage', section: 'Activation briefs', row: p.title, say: 'And the brief is kept here for the record.' }); }
+      if (tour.length) setTimeout(() => guide(tour), 250);
     } else msg = `User DISMISSED proposal ${id}; nothing was saved.`;
     events.current.push(msg);
     setItems((p) => p.map((x) => (x.id === id ? { ...x, status: ok ? 'confirmed' : 'dismissed' } : x)));
@@ -96,9 +103,9 @@ export default function Copilot({ onClose, goManage }) {
 
   return (
     <aside className="copilot" aria-label="AI growth copilot">
-      <div className="cp-h"><div><b>Copilot</b><div className="muted small">Answers from the live data as of {dfmt(s.asOf)}</div></div><div className="row"><button className="btn sm" onClick={() => { convo.current = []; events.current = []; setItems([]); }}>New chat</button><button className="btn sm ghost" onClick={onClose} aria-label="Close copilot">✕</button></div></div>
+      <div className="cp-h"><div><b>Copilot</b><div className="muted small">Answers from the live data as of {dfmt(s.asOf)}</div></div><div className="row">{voiceSupported() && <button className={`btn sm ${voice ? 'voice-on' : ''}`} aria-pressed={voice} title={voice ? 'The copilot speaks its answers and what it is doing. Click to mute.' : 'Let the copilot speak its answers and what it is doing'} onClick={() => { setVoice(!voice); if (!voice) speak('Voice on. I will say what I am doing.'); }}>{voice ? 'Voice on' : 'Voice off'}</button>}<button className="btn sm" onClick={() => { convo.current = []; events.current = []; setItems([]); }}>New chat</button><button className="btn sm ghost" onClick={onClose} aria-label="Close copilot">✕</button></div></div>
       <div className="cp-msgs">
-        {!items.length && <div><p className="muted small mb">Every answer is computed from the loaded data, lists the lookups behind it, and says so when the data can't answer.</p><div className="chips">{SUGGEST.map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}</div></div>}
+        {!items.length && <div><p className="muted small mb">Every answer is computed from the loaded data, lists the lookups behind it, and says so when the data can't answer.</p><button className="btn primary sm mb" onClick={startTour}>Take the guided tour{voiceSupported() ? ' with voice' : ''}</button><div className="chips">{SUGGEST.map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}</div></div>}
         {items.map((it, i) => {
           if (it.type === 'user') return <div key={i} className="msg user">{it.text}</div>;
           if (it.type === 'error') return <div key={i} className="err">{it.text}{it.retry && <> <button className="btn sm" onClick={() => send(it.retry)}>Retry</button></>}</div>;

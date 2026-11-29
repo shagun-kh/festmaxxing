@@ -78,6 +78,12 @@ React 18, Vite 6, Chart.js 4, SheetJS (xlsx parsing in the browser), Google Gemi
 - `scripts/tools-test.mjs`: every copilot tool, including a query for a field that does not exist (returns a "data cannot answer" error to the model).
 - `scripts/e2e.mjs`, `scripts/e2e2.mjs`: browser tests of all tabs, chat to task with confirmation, persistence across reload, workbook upload, record edit, daily result logging, restore original.
 
+## The copilot acts, shows and speaks
+
+- **Executes a strategy.** Describe a plan in plain words and `propose_plan` turns it into one activation brief: campaigns to create or change, budgets, owned and dated tasks, threshold changes. One Confirm saves everything (`executePlan` in `src/store.jsx`); nothing is written before that. Briefs are kept on the Manage tab.
+- **Drives the screen.** `show_in_app` moves an on-screen pointer to a tab, scrolls to the section and highlights the row it is talking about, and can change the as-of date (`src/guide.js`). After a confirmed change the pointer shows where it landed. Any click, key or scroll stops it.
+- **Speaks.** With "Voice on" the copilot reads its answers and narrates what the pointer is doing, using the browser's built-in speech synthesis (no key, no cost; `src/voice.js`). Voice is off by default. "Take the guided tour" walks a new user through every tab with captions and voice.
+
 ## Security
 
 - Response headers (`vercel.json`): a Content-Security-Policy that only allows this site's own scripts and data, plus `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, a strict referrer policy and a locked-down permissions policy. Vercel adds HSTS.

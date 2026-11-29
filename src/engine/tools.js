@@ -146,6 +146,25 @@ export const TOOL_DEFS = [
       required: ['title', 'objective', 'summary', 'actions'],
     },
   },
+  {
+    name: 'start_tour',
+    description: 'Start the guided tour of the app: the on-screen pointer visits every tab and explains, in captions and out loud if the voice is on, what each part is for. Use it when the user asks how to use the app, what it can do, where to start, or for a walkthrough or demo.',
+    parameters: { type: 'object', properties: {} },
+  },
+  {
+    name: 'show_in_app',
+    description: "Drive the app's screen for the user: an on-screen pointer opens a tab, scrolls to a section and highlights it (and optionally one row in it). Use it when the user asks to see, open, go to, find, point at or highlight something, or asks where something is, and also once alongside an answer whose evidence sits in one specific section. It can also change the app's as-of date. It only navigates; it never saves data. Sections by tab. overview: Verified attendees, Registrations, Spend against budget, Attendees by campaign, Campaign signals, Open tasks, Identified funnel, Registration status, Targets vs actuals, Awareness activity, Registrations vs goal, Spend vs approved budget, Attendance at the gate. campaigns: Campaign performance, Cost per verified attendee, Share of spend vs share of outcome. diagnose: Biggest bottlenecks, Conversion matrix, Trend, What changed. decide: Scale fix or stop, Thresholds and assumptions, Budget re-allocation planner. manage: Tasks and action items, Activation briefs, Campaigns, Team workload, Activity log. data: Dataset in use, Records.",
+    parameters: {
+      type: 'object',
+      properties: {
+        tab: { type: 'string', enum: ['overview', 'campaigns', 'diagnose', 'decide', 'manage', 'data'] },
+        section: { type: 'string', description: 'Section title on that tab, from the list above.' },
+        row: { type: 'string', description: 'Optional text of one row to highlight inside the section, for example a campaign name or a task title.' },
+        as_of: { type: 'string', description: 'Optional YYYY-MM-DD: also set the app-wide as-of date, when the user asks to view another date.' },
+      },
+      required: ['tab'],
+    },
+  },
 ];
 
 // Limits of the data are derived from the columns actually present in the loaded
@@ -273,6 +292,20 @@ export function executeTool(name, args = {}, ctx) {
       const id = ctx.propose({ kind: 'campaign_change', payload: { campaign_id, campaign_name: camp.campaign_name, changes, rationale: rationale || '' } });
       return { status: 'awaiting_user_confirmation', proposal_id: id, message: 'Confirmation card shown. Not saved until the user confirms.' };
     }
+    case 'start_tour': {
+      if (!ctx.tour) return { status: 'not_available', message: 'The tour cannot run here. Describe the tabs in words instead.' };
+      ctx.tour();
+      return { status: 'tour_started', stops: ['Overview', 'As-of date', 'Campaigns', 'Diagnose', 'Decide', 'Manage', 'Data', 'Copilot'], message: 'The guided tour is now running on screen with captions. Reply with one short sentence saying the tour has started and that any click stops it. Do not describe the tabs yourself.' };
+    }
+    case 'show_in_app': {
+      const tabs = ['overview', 'campaigns', 'diagnose', 'decide', 'manage', 'data'];
+      if (!tabs.includes(args.tab)) throw new Error(`tab must be one of ${tabs.join(', ')}.`);
+      let asOf;
+      if (args.as_of) { const info = datasetInfo(ctx.tables); const d = String(args.as_of).slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < info.start || d > info.end) throw new Error(`as_of must be a date between ${info.start} and ${info.end}.`); asOf = d; }
+      if (!ctx.show) return { status: 'not_available', message: 'The screen cannot be driven here. Tell the user where to look instead.' };
+      ctx.show({ tab: args.tab, section: args.section || '', row: args.row || '', asOf });
+      return { status: 'showing', tab: args.tab, section: args.section || null, row: args.row || null, as_of_changed_to: asOf || null, message: `The pointer is moving there now.${asOf ? ` The whole app now shows data as of ${asOf}; call the data tools again before quoting numbers.` : ''} Do not describe the pointer; just answer and say which tab and section you opened.` };
+    }
     case 'propose_plan': {
       const camps = ctx.tables.campaigns; const acts = Array.isArray(args.actions) ? args.actions : [];
       if (!acts.length) throw new Error('A plan needs at least one action.');
@@ -355,6 +388,7 @@ RULES
 4. Separate what is observed from what is assumed. Correlation in this data (for example a channel with a low show rate) is evidence, not proof of cause. Projections and scenarios rely on assumptions: name them.
 5. Recommendations must say what to scale, fix, or stop, and cite the supporting metrics and the thresholds used.
 6a. EXECUTING A STRATEGY: when the user describes a plan or strategy and wants it set up, activated, briefed or executed (or says things like "do it", "make it happen", "set this up"), do not answer with a list of steps. First retrieve the data the plan depends on (usually get_campaign_performance, and get_overview for budget and targets), then call propose_plan ONCE with a brief and every concrete action: campaigns to create, budgets or statuses to change, tasks with a named owner, a due date and a success metric, and threshold changes if asked. Turn vague intentions into specific, dated, owned actions. Fill gaps with sensible defaults and list each one under assumptions. Budget moves must add up: when moving money, state each campaign's new total. If the plan conflicts with the data (for example scaling a campaign flagged Stop), still build it and name the conflict under risks. After the tool returns, reply in under 80 words: what the card contains, the main risk, and that one Confirm executes it. For a single small change use the specific propose_task, propose_task_update or propose_campaign_change tool instead.
+6b. SHOWING THE SCREEN: you can drive the app with show_in_app. Call it when the user asks to see, open, go to, find or highlight something or asks where something is, and call it once in the same turn as your data lookups when your answer rests on one specific section, so the user sees the evidence. Use at most one show_in_app call per answer. It never saves anything.
 6. To create or change tasks or campaigns, call the propose_* tools. They only show a confirmation card; nothing is saved until the user clicks Confirm. Say that the proposal is waiting for their confirmation. Only propose when the user asks for an action or agrees to your offer.
 7. Anonymous counts (impressions, clicks, reach, sessions, anonymous registration starts) are not unique people. Do not present summed reach as people reached.
 8. Be concise: aim for under 180 words unless the user asks for detail. Use short paragraphs, compact bullets, and at most one small markdown table (max 5 columns) when comparing. Plain text only: no LaTeX, no $ math, no horizontal rules, no headings larger than bold text. Format money as ₹ with Indian digit grouping (₹2,74,000) and rates as percentages with one decimal.
