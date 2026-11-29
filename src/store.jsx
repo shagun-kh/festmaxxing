@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { parseWorkbook, dedupe, applyOverlay, TABLES } from './engine/load.js';
-import { computeSnapshot, computeSeries, datasetInfo, DEFAULT_SETTINGS } from './engine/metrics.js';
+import { addDays, computeSnapshot, computeSeries, datasetInfo, DEFAULT_SETTINGS } from './engine/metrics.js';
 import { todayIso } from './format.js';
 
 const Ctx = createContext(null);
@@ -92,7 +92,10 @@ export function StoreProvider({ children }) {
   const tables = useMemo(() => (deduped ? applyOverlay(deduped.tables, overlay) : null), [deduped, overlay]);
   const info = useMemo(() => (tables ? datasetInfo(tables) : null), [tables]);
   const settings = useMemo(() => ({ ...DEFAULT_SETTINGS, ...(state.settings || {}) }), [state.settings]);
-  const effAsOf = info ? (asOf && asOf >= info.start && asOf <= info.end ? asOf : info.end) : null;
+  // Opens on the day before the event when the data covers it: that is when the tool is used to decide. Otherwise the latest day.
+  const eve = info?.eventStart ? addDays(info.eventStart.slice(0, 10), -1) : null;
+  const defaultAsOf = info ? (eve && eve >= info.start && eve <= info.end ? eve : info.end) : null;
+  const effAsOf = info ? (asOf && asOf >= info.start && asOf <= info.end ? asOf : defaultAsOf) : null;
   const snapshot = useMemo(() => (tables && effAsOf ? computeSnapshot(tables, effAsOf, settings) : null), [tables, effAsOf, settings]);
   const series = useMemo(() => (tables ? computeSeries(tables) : null), [tables]);
 

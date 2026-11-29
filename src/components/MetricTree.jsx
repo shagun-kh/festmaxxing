@@ -20,13 +20,13 @@ export default function MetricTree() {
     ['People identified', nf(T.identified), 'distinct external people'],
     ['Identified to registered', pct(regRate, 0), `${nf(T.registrations)} registered`],
     ['Registered to confirmed', pct(confRate, 0), `${nf(T.status.confirmed)} confirmed`],
-    ['Show rate', showRate == null ? '–' : pct(showRate, 0), showRate == null ? 'known after the event' : `${nf(T.registered_visitors)} attended`],
-    ['Walk-ins', pre ? '–' : nf(T.walk_in_visitors), 'no registration'],
+    ['Show rate', pct(showRate ?? s.settings.assumedShowRate, 0), showRate == null ? 'assumed until the event' : `${nf(T.registered_visitors)} attended`],
+    ['Walk-ins', nf(pre ? s.settings.assumedWalkIns : T.walk_in_visitors), pre ? 'assumed until the event' : 'no registration'],
   ];
   return (
-    <Card title="Metric tree" sub="The North Star and the inputs that produce it" how={'North Star = distinct external people with an admitted and verified check-in. Inputs: identified = distinct external people seen by the date; identified to registered = registrations / identified; registered to confirmed = currently confirmed / registrations; show rate = registered attendees / confirmed; walk-ins = attendees with no registration. Identified x the three rates + walk-ins = the North Star. Calculator: confirmed needed = (target attendees - expected walk-ins) / show rate. One point of show rate = confirmed needed x 0.01 attendees. Implied peak day = target x the busiest day\'s share of unique attendees in the loaded data (100% when no gate data exists yet), compared with the capacity you enter. Capacity is your input; the data has none.'}>
+    <Card title="Metric tree" sub="The North Star and the inputs that produce it" how={'North Star = distinct external people with an admitted and verified check-in. Inputs: identified = distinct external people seen by the date; identified to registered = registrations / identified; registered to confirmed = currently confirmed / registrations; show rate = registered attendees / confirmed; walk-ins = attendees with no registration. Identified x the three rates + walk-ins = the North Star. Before the event the North Star is the projection from Overview, and show rate and walk-ins are the assumptions set on the Decide tab. Calculator: confirmed needed = (target attendees - expected walk-ins) / show rate. One point of show rate = confirmed needed x 0.01 attendees. Implied peak day = target x the busiest day\'s share of unique attendees in the loaded data (100% when no gate data exists yet), compared with the capacity you enter. Capacity is your input; the data has none.'}>
       <div className="mtree">
-        <div className="mt-star"><span>North Star</span><b>{pre ? '–' : nf(T.visitors)}</b><em>unique verified attendees{goal != null ? ` · goal ${nf(goal)}` : ''}</em></div>
+        <div className="mt-star"><span>North Star</span><b>{nf(pre ? s.projection.visitors : T.visitors)}</b><em>{pre ? 'projected unique attendees' : 'unique verified attendees'}{goal != null ? ` · goal ${nf(goal)}` : ''}</em></div>
         <div className="mt-nodes">{nodes.map(([l, v, n], i) => <div key={l} className="mt-node"><span>{l}</span><b>{v}</b><em>{n}</em>{i < nodes.length - 1 && <i aria-hidden="true">{i === nodes.length - 2 ? '+' : '×'}</i>}</div>)}</div>
       </div>
       <div className="mt-calc">

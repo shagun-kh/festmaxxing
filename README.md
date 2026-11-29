@@ -14,7 +14,7 @@ A working analytics dashboard, campaign and task manager, and an embedded AI ana
 | Data | Changed data | Browse, edit, add, delete any source record; upload a changed workbook; restore the original at any time |
 | Copilot | AI analyst | Answers from live data through tools, shows which data it read, proposes tasks and campaign changes that are saved only after the user confirms, and says when the data cannot answer |
 
-The **As of** date control at the top is a time machine: every number is computed as of the end of that day, and later outcomes are hidden (as the dataset's read-me requires). Before the event the app shows projections with labelled assumptions; after it, verified actuals.
+The app opens on **Event eve**, the day before the event, because that is when the tool is used to decide: the projection against the goal, which campaigns are struggling, and how much budget is still unspent. **See final results** switches to the last day of data. The **As of** date control at the top is a time machine: every number is computed as of the end of that day, and later outcomes are hidden (as the dataset's read-me requires). Before the event the app shows projections with labelled assumptions; after it, verified actuals.
 
 ## Metric definitions (all computed in `src/engine/metrics.js`)
 

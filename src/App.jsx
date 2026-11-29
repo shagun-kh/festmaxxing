@@ -36,13 +36,14 @@ export default function App() {
   const total = daysBetween(info.start, info.end);
   const pos = daysBetween(info.start, asOf);
   const eventDay = info.eventStart?.slice(0, 10);
-  const quick = [['Event eve', eventDay ? addDays(eventDay, -1) : null], ['Latest', info.end]].filter(([, d]) => d && d >= info.start && d <= info.end);
+  const afterEvent = info.eventEnd && info.end > info.eventEnd.slice(0, 10);
+  const quick = [['Event eve', eventDay ? addDays(eventDay, -1) : null], [afterEvent ? 'See final results' : 'Latest', info.end]].filter(([, d]) => d && d >= info.start && d <= info.end);
   const onUpload = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await s.uploadWorkbook(f); } catch (x) { s.notify(x.message); } };
   const openTask = (draft) => { setTaskDraft(draft); setTab('manage'); document.querySelector('.content')?.scrollTo(0, 0); };
   const go = (k) => { setTab(k); setNav(false); document.querySelector('.content')?.scrollTo(0, 0); };
   const cur = TABS.find((t) => t[0] === tab);
   const open = s.state.tasks.filter((t) => t.status !== 'done').length;
-  const phase = snapshot.phase === 'pre_event' ? ['info', `${snapshot.daysToEvent} days to event`] : snapshot.phase === 'during_event' ? ['warn', 'Event in progress'] : ['good', 'Event finished'];
+  const phase = snapshot.phase === 'pre_event' ? ['info', `${snapshot.daysToEvent} day${snapshot.daysToEvent === 1 ? '' : 's'} to event`] : snapshot.phase === 'during_event' ? ['warn', 'Event in progress'] : ['good', 'Event finished'];
   const create = (fn) => () => { setMenu(false); fn(); };
   return (
     <div className="app">
