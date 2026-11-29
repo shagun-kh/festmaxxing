@@ -91,9 +91,9 @@ export default function Copilot({ onClose, goManage }) {
 
   return (
     <aside className="copilot" aria-label="AI growth copilot">
-      <div className="cp-h"><div><b>Growth Analyst &amp; Copilot</b><div className="muted small">Answers from the live data as of {dfmt(s.asOf)}</div></div><div className="row"><button className="btn sm" onClick={() => { convo.current = []; events.current = []; setItems([]); }}>New chat</button><button className="btn sm ghost" onClick={onClose} aria-label="Close copilot">✕</button></div></div>
+      <div className="cp-h"><div><b>Copilot</b><div className="muted small">Answers from the live data as of {dfmt(s.asOf)}</div></div><div className="row"><button className="btn sm" onClick={() => { convo.current = []; events.current = []; setItems([]); }}>New chat</button><button className="btn sm ghost" onClick={onClose} aria-label="Close copilot">✕</button></div></div>
       <div className="cp-msgs">
-        {!items.length && <div><p className="muted small mb">Ask about performance, compare campaigns, test a what-if, or turn an insight into a task. I only use this app's current data, show which data I read, and tell you when the data can't answer.</p><div className="chips">{SUGGEST.map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}</div></div>}
+        {!items.length && <div><p className="muted small mb">Every answer is computed from the loaded data, lists the lookups behind it, and says so when the data can't answer.</p><div className="chips">{SUGGEST.map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}</div></div>}
         {items.map((it, i) => {
           if (it.type === 'user') return <div key={i} className="msg user">{it.text}</div>;
           if (it.type === 'error') return <div key={i} className="err">{it.text} <button className="btn sm" onClick={() => send(it.retry)}>Retry</button></div>;
@@ -110,7 +110,7 @@ export default function Copilot({ onClose, goManage }) {
         <div ref={end} />
       </div>
       <form className="cp-in" onSubmit={(e) => { e.preventDefault(); send(input); }}>
-        <textarea value={input} placeholder="Ask about the data…" onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input); } }} aria-label="Message the copilot" />
+        <textarea value={input} placeholder="Ask about this data" onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input); } }} aria-label="Message the copilot" />
         <button className="btn primary" disabled={busy || !input.trim()}>Send</button>
       </form>
     </aside>

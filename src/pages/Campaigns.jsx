@@ -2,9 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { computeSeries } from '../engine/metrics.js';
 import { Card, BarChart, LineChart, SortTable, Signal, Modal } from '../components/ui.jsx';
-import { nf, inr, pct, dfmt, SERIES, OTHER } from '../format.js';
+import { nf, inr, pct, dfmt } from '../format.js';
 
-export const campColor = (tables, id) => { const i = tables.campaigns.findIndex((c) => c.campaign_id === id); return i >= 0 && i < SERIES.length ? SERIES[i] : OTHER; };
 
 export default function Campaigns({ openTask }) {
   const { snapshot: s, tables, asOf } = useStore();
@@ -12,7 +11,7 @@ export default function Campaigns({ openTask }) {
   const pre = s.phase === 'pre_event';
   const rows = s.campaigns.filter((r) => r.campaign_id);
   const none = s.campaigns.find((r) => !r.campaign_id);
-  const dot = (r) => <span><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 3, background: campColor(tables, r.campaign_id), marginRight: 6 }} />{r.campaign_name}</span>;
+  const dot = (r) => <b>{r.campaign_name}</b>;
   const cols = [
     { key: 'campaign_name', label: 'Campaign', render: dot },
     { key: 'owner_name', label: 'Owner' },

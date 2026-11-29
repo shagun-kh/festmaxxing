@@ -31,7 +31,7 @@ export default function App() {
   const [nav, setNav] = useState(false);
   useEffect(() => { const h = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(false); }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h); }, []);
   if (s.loadError) return <div style={{ padding: 40 }}><div className="err">{s.loadError}</div></div>;
-  if (!s.ready) return <div style={{ padding: 40 }} className="muted">Loading data and computing analytics…</div>;
+  if (!s.ready) return <div style={{ padding: 40 }} className="muted">Loading the dataset</div>;
   const { info, asOf, snapshot } = s;
   const total = daysBetween(info.start, info.end);
   const pos = daysBetween(info.start, asOf);
@@ -47,19 +47,19 @@ export default function App() {
   return (
     <div className="app">
       <aside className={`side ${nav ? 'open' : ''}`}>
-        <div className="logo"><span className="logo-mark"><Icon name="spark" size={16} /></span>FestMaxx<small>Growth Center</small></div>
+        <div className="logo"><span className="logo-mark" aria-hidden="true" />FestMaxx<small>Growth center</small></div>
         <div className="side-sec">
           <div className="side-l">Event</div>
-          <div className="side-box"><span className="dot-ic"><Icon name="calendar" size={14} /></span><div><b>{info.eventName}</b><small>{dfmt(info.eventStart)}{info.eventEnd && info.eventEnd.slice(0, 10) !== info.eventStart?.slice(0, 10) ? ` to ${dfmt(info.eventEnd)}` : ''}</small></div></div>
+          <div className="side-box"><span className="dot-ic"><Icon name="calendar" /></span><div><b>{info.eventName}</b><small>{dfmt(info.eventStart)}{info.eventEnd && info.eventEnd.slice(0, 10) !== info.eventStart?.slice(0, 10) ? ` to ${dfmt(info.eventEnd)}` : ''}</small></div></div>
           <div className="side-l">Dataset</div>
-          <div className="side-box brand"><span className="dot-ic"><Icon name="db" size={14} /></span><div><b>{s.base.key === 'original' ? 'Original data' : 'Uploaded data'}</b><small title={s.base.name}>{s.base.name}</small></div></div>
+          <div className="side-box brand"><span className="dot-ic"><Icon name="db" /></span><div><b>{s.base.key === 'original' ? 'Original data' : 'Uploaded data'}</b><small title={s.base.name}>{s.base.name}</small></div></div>
         </div>
         <div className="side-sec grow">
           <div className="side-l">Menu</div>
           <nav className="tabs">{TABS.map(([k, l, ic]) => <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => go(k)}><Icon name={ic} />{l}{k === 'manage' && open > 0 && <span className="count">{open}</span>}</button>)}</nav>
         </div>
         <div className="side-sec">
-          <button className="side-cta" onClick={() => { setChat(true); setNav(false); }}><span className="logo-mark sm"><Icon name="spark" size={13} /></span><div><b>Ask the copilot</b><small>Answers from the live data</small></div></button>
+          <button className="side-cta" onClick={() => { setChat(true); setNav(false); }}><Icon name="chat" /><div><b>Ask the copilot</b><small>Answers from your data</small></div></button>
           <div className="save" title="Where edits and tasks are stored"><span className="live-dot" />{s.saveStatus.text}{s.editCount ? ` · ${s.editCount} data edits` : ''}</div>
         </div>
       </aside>
@@ -76,9 +76,9 @@ export default function App() {
             {quick.map(([l, d]) => <button key={l} className={`seg ${asOf === d ? 'on' : ''}`} onClick={() => s.setAsOf(d)}>{l}</button>)}
           </div>
           <input ref={fileRef} type="file" accept=".xlsx,.xls" onChange={onUpload} style={{ display: 'none' }} />
-          <button className="btn" title="Load a new or changed workbook (.xlsx). Every chart, signal and copilot answer recalculates from it." onClick={() => fileRef.current.click()}><Icon name="upload" size={15} />Upload new data</button>
+          <button className="btn" title="Load a new or changed workbook (.xlsx). Every chart, signal and copilot answer recalculates from it." onClick={() => fileRef.current.click()}><Icon name="upload" />Upload new data</button>
           <div className="menu-wrap" ref={menuRef}>
-            <button className="btn primary" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu}><Icon name="plus" size={15} />Create<span className="caret">▾</span></button>
+            <button className="btn primary" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu}><Icon name="plus" />Create<span className="caret">▾</span></button>
             {menu && <div className="menu" role="menu">
               <div className="menu-l">Create new</div>
               <button role="menuitem" onClick={create(() => { setTaskDraft({}); setTab('manage'); })}><Icon name="check" />Task</button>
@@ -89,7 +89,7 @@ export default function App() {
               {s.base.key !== 'original' && <button role="menuitem" onClick={create(() => s.useOriginal())}><Icon name="db" />Use original data</button>}
             </div>}
           </div>
-          <button className={`btn icon ${chat ? 'on' : ''}`} onClick={() => setChat((c) => !c)} aria-label={chat ? 'Hide copilot' : 'Ask the copilot'} title={chat ? 'Hide copilot' : 'Ask the copilot'}><Icon name="spark" /></button>
+          <button className={`btn icon ${chat ? 'on' : ''}`} onClick={() => setChat((c) => !c)} aria-label={chat ? 'Hide copilot' : 'Ask the copilot'} title={chat ? 'Hide copilot' : 'Ask the copilot'}><Icon name="chat" /></button>
         </div>
         <div className="content">
           <header className="page-h">

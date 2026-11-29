@@ -49,7 +49,7 @@ export default function DataPage() {
       </Card>
       <Card title="Records" sub="Browse, edit, add or delete source records. Edited rows are marked." right={<div className="row">
         <select value={table} onChange={(e) => { setTable(e.target.value); setPage(0); setQ(''); }} aria-label="Table">{Object.entries(TABLES).map(([k, d]) => <option key={k} value={k}>{d.label} ({nf(tables[k].length)})</option>)}</select>
-        <input placeholder="Search…" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
+        <input placeholder="Search" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
         <button className="btn primary" onClick={() => setEdit({ isNew: true, row: Object.fromEntries(fields.map((f) => [f, ''])) })}>+ Add record</button></div>}>
         <div className="table-wrap"><table className="tbl"><thead><tr><th />{fields.map((f) => <th key={f}>{f}</th>)}</tr></thead>
           <tbody>{filtered.slice(pg * PAGE, pg * PAGE + PAGE).map((r, i) => <tr key={r[idf] ?? i}><td className="row" style={{ flexWrap: 'nowrap' }}><button className="btn sm" onClick={() => setEdit({ isNew: false, row: r })}>Edit</button><button className="btn sm danger" onClick={() => window.confirm(`Delete ${r[idf]}?`) && s.deleteRow(table, r[idf])}>✕</button>{edited(r) && <Chip tone="warn">edited</Chip>}</td>{fields.map((f) => <td key={f} className={NUMBER_FIELDS.has(f) ? 'num' : ''} style={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r[f] == null ? '' : String(r[f])}>{r[f] == null ? '' : NUMBER_FIELDS.has(f) ? nf(r[f]) : DATE_FIELDS.has(f) ? String(r[f]).replace('T', ' ').replace(' 00:00:00', '') : String(r[f])}</td>)}</tr>)}</tbody></table></div>

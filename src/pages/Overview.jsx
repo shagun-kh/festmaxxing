@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
 import { useStore } from '../store.jsx';
-import { Card, Tile, LineChart, BarChart, Chip, Signal, Segmented, ProgressList, DonutChart } from '../components/ui.jsx';
-import { nf, inr, pct, dfmt, compact, SERIES } from '../format.js';
+import { Card, Tile, LineChart, BarChart, Chip, Signal, Segmented, ProgressList, ShareBar } from '../components/ui.jsx';
+import { nf, inr, pct, dfmt, compact, ACCENT, N } from '../format.js';
 
-export function Funnel({ stages }) {
+export function Funnel({ stages, accentLast = false }) {
   const max = Math.max(...stages.map((s) => s.value), 1);
   return (
     <div className="funnel">
       {stages.map((s, i) => (
         <div className="funnel-row" key={s.key}>
           <div>{s.label}</div>
-          <div className="funnel-track"><div className="funnel-bar" style={{ width: `${(s.value / max) * 100}%` }} title={`${s.label}: ${nf(s.value)}`} /></div>
+          <div className="funnel-track"><div className={`funnel-bar ${accentLast && i === stages.length - 1 ? 'key' : ''}`} style={{ width: `${(s.value / max) * 100}%` }} title={`${s.label}: ${nf(s.value)}`} /></div>
           <div><span className="v">{nf(s.value)}</span>{i > 0 && s.conv_from_prev != null && <span className="c"> · {pct(s.conv_from_prev)}</span>}</div>
         </div>
       ))}
@@ -50,20 +50,41 @@ export default function Overview({ go }) {
   return (
     <div className="grid">
       {!s.target && <div className="note warn">No target plan is in force on this date, so targets are not shown.</div>}
-      <div className="tiles">
-        <Tile icon="users" label={pre ? 'Projected attendees' : 'Verified attendees'} value={nf(pre ? s.projection.visitors : T.visitors)} target={g[2] ? nf(g[2].target) : null} pctVal={g[2] ? (pre ? g[2].projected_pct : g[2].pct) : null} tone={tone(pre ? g[2]?.projected_pct : g[2]?.pct)} note={pre ? `Assumes ${pct(s.settings.assumedShowRate, 0)} show rate. No one has attended yet.` : `${nf(T.registered_visitors)} registered + ${nf(T.walk_in_visitors)} walk-ins`} />
-        <Tile icon="ticket" label="Registrations" value={nf(T.registrations)} target={g[1] ? nf(g[1].target) : null} pctVal={g[1]?.pct} tone={tone(g[1]?.pct)} note={pre && g[1]?.required_daily != null ? `Need ${nf(g[1].required_daily, 1)}/day, running at ${nf(g[1].current_daily, 1)}/day` : `${pct(g[1]?.pct, 0)} of goal · distinct people`} />
-        <Tile icon="target" label="Identified people" value={nf(T.identified)} target={g[0] ? nf(g[0].target) : null} pctVal={g[0]?.pct} tone={tone(g[0]?.pct)} note={Object.entries(T.identified_by_source).map(([k, v]) => `${nf(v)} ${k.replace('_', '-')}`).join(' · ')} />
-        <Tile icon="wallet" label="Spend vs budget" value={inr(T.spend)} target={g[3] ? `₹${compact(g[3].target)}` : null} pctVal={g[3]?.pct} tone={g[3]?.pct > 1 ? 'bad' : ''} note={g[3] ? `${inr(g[3].target - T.spend)} unspent${pre ? ` · projected ${inr(s.projection.spend)}` : ''}` : ''} />
-        <Tile icon="shield" label="Confirmed now" value={nf(T.status.confirmed)} note={`${pct(T.registrations ? T.status.confirmed / T.registrations : null, 0)} of registrations · ${nf(T.status.cancelled)} cancelled`} />
-        <Tile icon="door" label="Show rate" value={pre ? '–' : pct(T.show_rate)} note={pre ? 'Not observable before the event' : `${nf(T.registered_visitors)} of ${nf(T.status.confirmed)} confirmed attended`} />
-        <Tile icon="rupee" label={pre ? 'Cost per registration' : 'Cost per attendee'} value={pre ? inr(T.cost_per_registration) : inr(T.blended_cost_per_attendee)} note={pre ? 'Spend / registered people' : 'Spend / campaign-attributed attendees'} />
-        <Tile icon="list" label="Open tasks" value={nf(openTasks.length)} note={overdue ? `${overdue} overdue` : openTasks.length ? 'None overdue' : 'Nothing assigned yet'} />
+      <div className="kpis">
+        <div className="ticket">
+          <div className="tk-main">
+            <div className="tile-l">{pre ? 'Projected attendees' : 'Verified attendees'}</div>
+            <div className="tk-v">{nf(pre ? s.projection.visitors : T.visitors)}{g[2] && <span> of {nf(g[2].target)} goal</span>}</div>
+            {g[2] && <div className="meter"><div className={`meter-f ${tone(pre ? g[2].projected_pct : g[2].pct)}`} style={{ width: `${Math.min(100, (pre ? g[2].projected_pct : g[2].pct) * 100)}%` }} /></div>}
+            <div className="tile-n">{g[2] ? (() => { const v = pre ? s.projection.visitors : T.visitors; const d = Math.round(g[2].target - v); return `${pct(pre ? g[2].projected_pct : g[2].pct, 0)} of goal, ${d > 0 ? `${nf(d)} short` : `${nf(-d)} over`}${pre ? ' on current pace' : ''}`; })() : 'No goal in force on this date'}</div>
+          </div>
+          <div className="tk-perf" aria-hidden="true" />
+          <dl className="tk-stub">
+            {pre ? <>
+              <div><dt>Confirmed so far</dt><dd>{nf(T.status.confirmed)}</dd></div>
+              <div><dt>Assumed show rate</dt><dd>{pct(s.settings.assumedShowRate, 0)}</dd></div>
+              <div><dt>Days to the gate</dt><dd>{nf(s.daysToEvent)}</dd></div>
+            </> : <>
+              <div><dt>Registered</dt><dd>{nf(T.registered_visitors)}</dd></div>
+              <div><dt>Walk-ins</dt><dd>{nf(T.walk_in_visitors)}</dd></div>
+              <div><dt>Show rate</dt><dd>{pct(T.show_rate)}</dd></div>
+            </>}
+          </dl>
+        </div>
+        <Tile label="Registrations" value={nf(T.registrations)} target={g[1] ? nf(g[1].target) : null} pctVal={g[1]?.pct} tone={tone(g[1]?.pct)} note={pre && g[1]?.required_daily != null ? `Need ${nf(g[1].required_daily, 1)} a day, running at ${nf(g[1].current_daily, 1)}` : g[1] ? `${pct(g[1].pct, 0)} of goal, ${nf(Math.max(0, g[1].gap))} short` : 'Distinct people'} />
+        <Tile label="Spend against budget" value={inr(T.spend)} target={g[3] ? `₹${compact(g[3].target)}` : null} pctVal={g[3]?.pct} tone={g[3]?.pct > 1 ? 'bad' : ''} note={g[3] ? `${inr(g[3].target - T.spend)} unspent${pre ? `, heading for ${inr(s.projection.spend)}` : ''}` : ''} />
+      </div>
+      <div className="strip">
+        <div><span>Identified people</span><b>{nf(T.identified)}</b><em>{g[0] ? `goal ${nf(g[0].target)}` : Object.entries(T.identified_by_source).map(([k, v]) => `${nf(v)} ${k.replace('_', '-')}`).join(', ')}</em></div>
+        <div><span>Confirmed now</span><b>{nf(T.status.confirmed)}</b><em>{pct(T.registrations ? T.status.confirmed / T.registrations : null, 0)} of registrations</em></div>
+        <div><span>{pre ? 'Cost per registration' : 'Cost per attendee'}</span><b>{pre ? inr(T.cost_per_registration) : inr(T.blended_cost_per_attendee)}</b><em>{pre ? 'spend / registered people' : 'spend / campaign attendees'}</em></div>
+        <div><span>Came on both days</span><b>{pre ? '–' : nf(T.both_days)}</b><em>{pre ? 'after the event' : `${pct(T.visitors ? T.both_days / T.visitors : null, 0)} of attendees`}</em></div>
+        <div><span>Open tasks</span><b>{nf(openTasks.length)}</b><em>{overdue ? `${overdue} overdue` : 'none overdue'}</em></div>
       </div>
 
       <div className="grid g21">
         <Card title="Registrations" sub={`${win === 'all' ? 'All time, by week' : `Last ${win} days`} · ${nf(winTotal)} new registrations`} right={<Segmented value={win} onChange={setWin} options={[['14', '14 days'], ['30', '30 days'], ['all', 'All time']]} />} how="Count of distinct external people whose registration was created on each day (or summed per 7-day bucket for All time), up to the selected date. The most recent bar is highlighted.">
-          <BarChart height={250} labelBars={false} legend={false} skipTicks labels={bl} datasets={[{ label: 'New registrations', data: bd, backgroundColor: bd.map((_, i) => (i === lastIdx ? '#257de0' : '#bcd6f8')), hoverBackgroundColor: '#257de0', maxBarThickness: 34 }]} />
+          <BarChart height={250} labelBars={false} legend={false} skipTicks labels={bl} datasets={[{ label: 'New registrations', data: bd, backgroundColor: bd.map((_, i) => (i === lastIdx ? ACCENT : N[1])), hoverBackgroundColor: bd.map((_, i) => (i === lastIdx ? ACCENT : N[2])), maxBarThickness: 32 }]} />
         </Card>
         <Card title={pre ? 'Confirmed by campaign' : 'Attendees by campaign'} sub={`${nf(outTotal)} ${pre ? 'confirmed registrations' : 'verified attendees'}`} how={pre ? 'Registrations whose latest status is confirmed, grouped by the campaign on the registration. Share = campaign / total.' : 'Verified attendees grouped by the campaign on their registration; walk-ins have no campaign. Share = group / all verified attendees.'}>
           <ProgressList items={byCamp} />
@@ -73,8 +94,8 @@ export default function Overview({ go }) {
       <div className="grid g21">
         <Card title="Campaign signals" sub="What to scale, fix or stop right now" right={<button className="btn sm" onClick={() => go('decide')}>Open Decide</button>} how="Each campaign's cost per attendee is compared with the portfolio average, together with show rate and opt-out rate, using the thresholds on the Decide tab.">
           <div className="table-wrap"><table className="tbl">
-            <thead><tr><th>Campaign</th><th>Owner</th><th className="num">Spend</th><th className="num">{pre ? 'Confirmed' : 'Attended'}</th><th className="num">{pre ? 'Cost / expected' : 'Cost / attendee'}</th><th>Signal</th></tr></thead>
-            <tbody>{sig.map((r) => <tr key={r.campaign_id}><td><span className="avatar">{(r.campaign_name || '?').split(' ').map((w) => w[0]).slice(0, 2).join('')}</span><b>{r.campaign_name}</b></td><td>{r.owner_name || '–'}</td><td className="num">{inr(r.spend)}</td><td className="num">{nf(r[outKey])}</td><td className="num">{inr(pre ? r.cost_per_expected_attendee : r.cost_per_attendee)}</td><td><Signal action={r.signal.action} /></td></tr>)}</tbody>
+            <thead><tr><th>Campaign</th><th className="num">Spend</th><th className="num">{pre ? 'Confirmed' : 'Attended'}</th><th className="num">{pre ? 'Cost / expected' : 'Cost / attendee'}</th><th>Signal</th></tr></thead>
+            <tbody>{sig.map((r) => <tr key={r.campaign_id}><td><b>{r.campaign_name}</b></td><td className="num">{inr(r.spend)}</td><td className="num">{nf(r[outKey])}</td><td className="num">{inr(pre ? r.cost_per_expected_attendee : r.cost_per_attendee)}</td><td><Signal action={r.signal.action} /></td></tr>)}</tbody>
           </table></div>
         </Card>
         <Card title="Open tasks" sub={`${openTasks.length} open · ${overdue} overdue`} right={<button className="btn sm" onClick={() => go('manage')}>Open Manage</button>}>
@@ -85,11 +106,11 @@ export default function Overview({ go }) {
 
       <div className="grid g2">
         <Card how={"Identified = distinct external people whose first_seen_at is on or before the selected date and who came through a campaign. Started registration = those with a registration_start interaction. Registered = distinct external people with a registration created by the date. Confirmed = registrations whose latest status version on the date is confirmed. Attended = distinct external people with at least one check-in that is admitted AND verified. Each percentage = this stage / previous stage. Duplicate rows with the same stable ID are counted once."} title="Identified funnel" sub="Distinct external people at each stage · % of the previous stage">
-          <Funnel stages={ppl} />
+          <Funnel stages={ppl} accentLast={!pre} />
           <p className="sub mt">Walk-ins ({nf(T.walk_in_visitors)}) attend without a campaign or registration and are counted in attendees but not in this funnel.</p>
         </Card>
         <Card how={"Each registration takes the status of its latest history version dated on or before the selected date. Ever cancelled / waitlisted = any version with that status; reconfirmed = those whose latest status is confirmed."} title="Registration status" sub="Latest status per registration on the selected date">
-          <DonutChart labels={['Confirmed', 'Cancelled', 'Interested', 'Waitlisted']} data={[T.status.confirmed, T.status.cancelled, T.status.interested, T.status.waitlisted]} colors={SERIES.slice(0, 4)} center={nf(T.registrations)} sub="registered" />
+          <ShareBar parts={[{ label: 'Confirmed', value: T.status.confirmed }, { label: 'Cancelled', value: T.status.cancelled }, { label: 'Waitlisted', value: T.status.waitlisted }, { label: 'Interested', value: T.status.interested }]} />
           <p className="sub mt">{nf(T.ever_cancelled)} were cancelled at some point, {nf(T.reconfirmed_after_cancel)} of them are confirmed again. {nf(T.ever_waitlisted)} were ever waitlisted, {nf(T.waitlist_to_confirmed)} now confirmed. {nf(T.opted_out_people)} people opted out of messages.</p>
         </Card>
       </div>
@@ -112,10 +133,10 @@ export default function Overview({ go }) {
 
       <div className="grid g2">
         <Card how={"For each day: running count of distinct external people registered up to that day; running net count of registrations whose status became or stopped being confirmed; and the registration_goal from the target version in force that day (latest effective_at on or before it)."} title="Registrations vs goal" sub="Cumulative, with the goal in force on each day">
-          <LineChart labels={labels} datasets={[{ label: 'Registered', data: series.cum.registrations.slice(0, n) }, { label: 'Currently confirmed', data: series.cum.confirmed.slice(0, n), borderColor: '#00b894', backgroundColor: '#00b894' }, { label: 'Registration goal', data: tOn('registration_goal'), borderColor: '#9aa0a6', backgroundColor: '#9aa0a6', borderDash: [5, 4], stepped: true }]} />
+          <LineChart labels={labels} datasets={[{ label: 'Registered', data: series.cum.registrations.slice(0, n) }, { label: 'Currently confirmed', data: series.cum.confirmed.slice(0, n) }, { label: 'Registration goal', data: tOn('registration_goal'), borderDash: [5, 4], stepped: true }]} />
         </Card>
         <Card how={"Running sum of marketing_spend_inr per day (negative values are vendor credits) against marketing_budget_inr of the target version in force that day."} title="Spend vs approved budget" sub="Cumulative posted spend, with the budget in force on each day">
-          <LineChart labels={labels} valueFormat={(v) => inr(v)} datasets={[{ label: 'Spend', data: series.cum.spend.slice(0, n), fill: true, backgroundColor: 'rgba(37,125,224,.08)' }, { label: 'Budget', data: tOn('marketing_budget_inr'), borderColor: '#9aa0a6', backgroundColor: '#9aa0a6', borderDash: [5, 4], stepped: true }]} />
+          <LineChart labels={labels} valueFormat={(v) => inr(v)} datasets={[{ label: 'Spend', data: series.cum.spend.slice(0, n) }, { label: 'Budget', data: tOn('marketing_budget_inr'), borderColor: N[2], backgroundColor: N[2], borderDash: [5, 4], stepped: true }]} />
         </Card>
       </div>
 

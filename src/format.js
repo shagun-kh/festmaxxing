@@ -8,3 +8,7 @@ export const todayIso = () => { const n = new Date(); return new Date(n.getTime(
 export const SERIES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 export const OTHER = '#9aa0a6';
 export const STATUS = { good: '#0aac23', warning: '#fbb315', serious: '#f18a59', critical: '#dc3c3d' };
+
+// One accent for the thing that matters in a chart; everything else sits in neutral steps.
+export const ACCENT = '#be185d';
+export const N = { 1: '#dfe2e8', 2: '#b9bfca', 3: '#7d8696' };
