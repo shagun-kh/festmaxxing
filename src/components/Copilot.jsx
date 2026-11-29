@@ -35,6 +35,39 @@ const MAX_CHARS = 2000;
 const TABS = { overview: 'Overview', campaigns: 'Campaigns', diagnose: 'Diagnose', decide: 'Decide', manage: 'Manage', data: 'Data' };
 function clientId() { try { let id = localStorage.getItem('gc-client-id'); if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('gc-client-id', id); } return id; } catch { return ''; } }
 // What the Agentic Copilot can do, each with an example that runs when clicked. `scratch` is the example used on a blank event.
+// What the copilot is doing right now, in plain words, taken from the tool it has just called.
+const cut = (v) => String(v || '').replace(/_/g, ' ').slice(0, 40);
+function stepLine({ name, args = {} }) {
+  const a = args || {};
+  switch (name) {
+    case 'get_overview': return 'Reading the funnel and the goal';
+    case 'get_campaign_performance': return a.campaign ? `Pulling performance for ${cut(a.campaign)}` : 'Pulling campaign performance';
+    case 'get_time_series': return `Reading the daily trend${a.metric ? ` for ${cut(a.metric)}` : ''}`;
+    case 'query_data': return `Querying the ${a.table ? `${cut(a.table)} rows` : 'dataset'}`;
+    case 'describe_data': return 'Checking what the data holds';
+    case 'run_scenario': return 'Running a budget scenario';
+    case 'calculate': return 'Doing the arithmetic';
+    case 'get_tasks': return 'Reading the task board';
+    case 'get_trackers': return 'Reading the live trackers';
+    case 'explain_change': return `Comparing ${a.metric ? cut(a.metric) : 'the numbers'} against the prior period`;
+    case 'experiment_math': return 'Sizing the experiment';
+    case 'show_in_app': return 'Planning where to point on screen';
+    case 'set_fields': case 'fill_form': return 'Preparing to fill in the form';
+    case 'start_tour': return 'Setting up the tour';
+    default: return /^propose/.test(name) ? 'Drafting a change for you to confirm' : `Using ${cut(name)}`;
+  }
+}
+const VERBS = ['Thinking', 'Crunching', 'Tracing', 'Reconciling', 'Cross-checking', 'Weighing', 'Connecting'];
+function Thinking({ steps, note }) {
+  const [n, setN] = useState(0);
+  useEffect(() => { const t = setInterval(() => setN((v) => v + 1), 1900); return () => clearInterval(t); }, []);
+  const list = steps.slice(-4);
+  return (<div className="think" role="status" aria-live="polite">
+    <div className="think-h"><svg className="think-ico" viewBox="0 0 32 32" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M5 10h22v3.5a2.5 2.5 0 0 0 0 5V22H5v-3.5a2.5 2.5 0 0 0 0-5z" /></svg><b key={n} className="think-verb">{VERBS[n % VERBS.length]}…</b></div>
+    <ul>{list.map((t, i) => <li key={`${t}${i}`} className={i === list.length - 1 ? 'now' : ''}>{t}</li>)}</ul>
+    {note && <div className="muted small">{note}</div>}
+  </div>);
+}
 const CAPS = [
   ['Answer from the data', 'Are we on track for the attendee target?', 'What do I need to set up before the data can say anything?'],
   ['Diagnose why a number changed', 'Why did registrations dip in early March?', null],
@@ -80,7 +113,7 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
   const s = useStore();
   const saved = useRef(null); if (!saved.current) saved.current = loadChat();
   const [items, setItems] = useState(saved.current.items); // UI timeline: {type:'user'|'bot'|'proposal'|'error', ...}
-  const [busy, setBusy] = useState(false); const [status, setStatus] = useState(''); const [input, setInput] = useState(''); const [left, setLeft] = useState(null); const [voice, setVoiceState] = useState(voiceOn());
+  const [busy, setBusy] = useState(false); const [status, setStatus] = useState(''); const [steps, setSteps] = useState([]); const addStep = (t) => setSteps((p) => (p[p.length - 1] === t ? p : [...p, t])); const [input, setInput] = useState(''); const [left, setLeft] = useState(null); const [voice, setVoiceState] = useState(voiceOn());
   useEffect(() => onVoiceChange(setVoiceState), []);
   const acts = useRef({ show: null, ops: [] }); const stopper = useRef(null); const [editFrom, setEditFrom] = useState(null);
   const startTour = () => { if (voiceSupported()) setVoice(true); setTimeout(() => guide(TOUR), 150); };
@@ -114,7 +147,7 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
     if (!text.trim() || busy) return;
     if (editFrom) { setItems((p) => p.slice(0, editFrom.i)); convo.current = convo.current.slice(0, editFrom.ci); setEditFrom(null); await new Promise((r) => setTimeout(r, 0)); }
     const st = { stopped: false }; stopper.current = st; acts.current = { show: null, ops: [] };
-    setInput(''); setBusy(true); setStatus('Thinking…');
+    setInput(''); setBusy(true); setStatus(''); setSteps(['Understanding the question']);
     const note = events.current.length ? `[App events since your last reply: ${events.current.join(' ')}]\n` : ''; events.current = [];
     const ci = convo.current.length; convo.current.push({ role: 'user', text: note + text });
     setItems((p) => [...p, { type: 'user', text, ci }]);
@@ -128,7 +161,7 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
         convo.current.push({ role: 'assistant', text: out.text, toolCalls: out.toolCalls, raw: out.raw });
         if (!out.toolCalls?.length && !String(out.text || '').trim()) {
           // The model ended without words (it happens after a run of tool calls). Ask once more for the answer; if it is still silent, say what was done.
-          convo.current.pop(); setStatus('Writing the answer…');
+          convo.current.pop(); addStep('Writing the answer');
           let again = null; try { again = await callChat({ system: systemPrompt(c), messages: [...convo.current, { role: 'user', text: '[App: you have not answered yet. Write your answer to the user now, in words, from the tool results above. Do not call any tool.]' }], tools: TOOL_DEFS }, null, st); } catch (e) { if (e.stopped) throw e; }
           const a = acts.current; const TAB = { brief: 'Brief', overview: 'Overview', campaigns: 'Campaigns', diagnose: 'Diagnose', decide: 'Decide', manage: 'Manage', data: 'Data' };
           const did = [...a.ops.map((o) => `I set ${o.fields.map((f) => `${f.label} to ${f.value}`).join(' and ')} in ${o.section || 'that section'} on the ${TAB[o.tab] || o.tab} tab.`), ...(a.show?.stops?.length ? [`The cursor is showing ${a.show.stops.map((x) => `${x.row || x.section || 'the page'} on ${TAB[x.tab] || x.tab}`).join(', then ')}.`] : []), ...(proposals.length ? ['A card below is waiting for your confirmation.'] : [])];
@@ -138,14 +171,14 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
         if (!out.toolCalls?.length) { const bid = `b${Date.now().toString(36)}`; const a = acts.current; setItems((p) => [...p, { type: 'bot', bid, text: out.text || '(no answer)', trace, asOf: c.asOf, shown: a.show?.stops || null }, ...proposals]); setTimeout(() => perform(a, bid, out.text), 200); return; }
         const results = [];
         for (const call of out.toolCalls) {
-          setStatus(`Reading data: ${call.name.replace(/_/g, ' ')}…`);
+          addStep(stepLine(call));
           let result;
           try { result = executeTool(call.name, call.args || {}, ctx(proposals)); const size = JSON.stringify(result).length; if (size > 40000) result = { error: `Result too large (${size} characters). Narrow the query with filters, group_by or a smaller limit.` }; } catch (e) { result = { error: e.message }; }
           trace.push({ name: call.name, args: call.args, error: result?.error, preview: JSON.stringify(result).slice(0, 1200) });
           results.push({ id: call.id, name: call.name, result });
         }
         convo.current.push({ role: 'tool', results });
-        setStatus('Analysing…');
+        setStatus(''); addStep(acts.current.show || acts.current.ops.length ? 'Writing the answer' : 'Putting the findings together');
       }
       setItems((p) => [...p, { type: 'bot', text: 'I stopped after too many data lookups without reaching an answer. Please ask a narrower question.', trace }, ...proposals]);
     } catch (e) {
@@ -224,7 +257,7 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
             {it.status === 'pending' ? <div className="row"><button className="btn primary sm" onClick={() => decide(it.id, true)}>Confirm and save</button><button className="btn sm" onClick={() => decide(it.id, false)}>Dismiss</button></div> : <div className="row"><b>{it.status === 'confirmed' ? '✓ Saved' : it.status === 'reverted' ? '↩ Reverted, change undone' : '✕ Dismissed, nothing saved'}</b>{it.status === 'confirmed' && <button className="btn sm" onClick={goManage}>Open Manage</button>}{it.status === 'confirmed' && it.undo && <button className="btn sm revert" title="Undo the change this response made" onClick={() => revert(it)}>Revert</button>}</div>}
           </div>);
         })}
-        {!showHist && busy && <div className="muted small">{status}</div>}
+        {!showHist && busy && <Thinking steps={steps} note={status} />}
         {!busy && left != null && left <= 10 && <div className="muted small">{left > 0 ? `${left} copilot question${left === 1 ? '' : 's'} left today on this demo` : 'That was your last copilot question for today on this demo'}</div>}
         <div ref={end} />
       </div>

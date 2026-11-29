@@ -73,7 +73,7 @@ export default function App() {
   useEffect(() => { const h = () => setChat(true); window.addEventListener('gc-ask', h); return () => window.removeEventListener('gc-ask', h); }, []);
   const setLayout = (v) => { try { localStorage.setItem('gc-layout', v); } catch { /* storage blocked */ } const u = new URL(window.location.href); if (u.searchParams.has('v')) { u.searchParams.set('v', v); window.history.replaceState(null, '', u); } setLayoutState(v); setTab((t) => (v === '2' ? (t === 'overview' ? 'brief' : t) : t === 'brief' ? 'overview' : t)); if (v === '2' && window.innerWidth > 1100) setChat(true); };
   if (s.loadError) return <div style={{ padding: 40 }}><div className="err">{s.loadError}</div></div>;
-  if (!s.ready) return <div style={{ padding: 40 }} className="muted">Loading the dataset</div>;
+  if (!s.ready) return <div className="boot" role="status"><svg viewBox="0 0 32 32" width="56" height="56" aria-hidden="true"><path d="M5 10h22v3.5a2.5 2.5 0 0 0 0 5V22H5v-3.5a2.5 2.5 0 0 0 0-5z" /></svg><b>FestMaxx</b><span>Loading the dataset</span><i /></div>;
   const { info, asOf, snapshot } = s;
   const total = daysBetween(info.start, info.end);
   const pos = daysBetween(info.start, asOf);

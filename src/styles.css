@@ -326,3 +326,17 @@ tr.guide-hl td { background: var(--brand-soft) !important; } tr.guide-hl { outli
 /* subtitles: the line being spoken, in step with the cursor */
 .guide-cap { bottom: 28px; max-width: min(760px, calc(100vw - 32px)); font-size: 16px; line-height: 1.4; padding: 12px 20px; text-align: center; background: rgba(0,0,0,.92); box-shadow: 0 8px 28px rgba(0,0,0,.25); }
 .guide-cap::before { content: 'Agentic Copilot'; display: block; font: 300 10px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: #8fb2ff; margin-bottom: 4px; }
+
+/* Copilot thinking state: a turning ticket, a changing verb, and the real steps so far. */
+.think { padding: 10px 12px; border: 1px solid var(--line, #e6e6e6); font-size: 13px; }
+.think-h { display: flex; align-items: center; gap: 8px; color: var(--brand); }
+.think-ico { animation: think-spin 1.6s cubic-bezier(.6,0,.4,1) infinite; flex: none; }
+.think-verb { font-weight: 500; animation: think-in .35s ease both; }
+.think ul { list-style: none; margin: 8px 0 0; padding: 0 0 0 7px; border-left: 1px solid #ddd; display: grid; gap: 3px; }
+.think li { padding-left: 12px; color: #888; position: relative; animation: think-in .3s ease both; }
+.think li::before { content: '✓'; position: absolute; left: -5px; font-size: 9px; top: 3px; background: #fff; color: #999; }
+.think li.now { color: inherit; } .think li.now::before { content: ''; width: 7px; height: 7px; left: -4px; top: 6px; background: var(--brand); border-radius: 50%; animation: think-pulse 1s ease-in-out infinite; }
+@keyframes think-spin { to { transform: rotate(360deg); } }
+@keyframes think-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes think-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .think-ico, .think li.now::before, .think-verb, .think li { animation: none; } }

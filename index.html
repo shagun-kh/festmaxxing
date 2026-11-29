@@ -9,9 +9,20 @@
     <meta name="application-name" content="FestMaxx" />
     <meta name="apple-mobile-web-app-title" content="FestMaxx" />
     <meta name="theme-color" content="#000000" />
+    <style>
+      .boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #fff; color: #000; font-family: system-ui, sans-serif; }
+      .boot svg { fill: #0f5bff; animation: boot-bob 1.4s ease-in-out infinite; }
+      .boot b { font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+      .boot span { font-size: 13px; color: #666; }
+      .boot i { width: 160px; height: 3px; background: #e6e6e6; position: relative; overflow: hidden; margin-top: 6px; }
+      .boot i::after { content: ''; position: absolute; inset: 0; width: 40%; background: #0f5bff; animation: boot-bar 1.2s ease-in-out infinite; }
+      @keyframes boot-bob { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-8px) rotate(6deg); } }
+      @keyframes boot-bar { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+      @media (prefers-reduced-motion: reduce) { .boot svg, .boot i::after { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot" role="status"><svg viewBox="0 0 32 32" width="56" height="56" aria-hidden="true"><path d="M5 10h22v3.5a2.5 2.5 0 0 0 0 5V22H5v-3.5a2.5 2.5 0 0 0 0-5z" /></svg><b>FestMaxx</b><span>Loading the dataset</span><i></i></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
