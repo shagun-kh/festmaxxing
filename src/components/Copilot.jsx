@@ -125,6 +125,15 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
         if (st.stopped) { const e = new Error('Stopped.'); e.stopped = true; throw e; }
         if (out.remaining != null) setLeft(out.remaining);
         convo.current.push({ role: 'assistant', text: out.text, toolCalls: out.toolCalls, raw: out.raw });
+        if (!out.toolCalls?.length && !String(out.text || '').trim()) {
+          // The model ended without words (it happens after a run of tool calls). Ask once more for the answer; if it is still silent, say what was done.
+          convo.current.pop(); setStatus('Writing the answer…');
+          let again = null; try { again = await callChat({ system: systemPrompt(c), messages: [...convo.current, { role: 'user', text: '[App: you have not answered yet. Write your answer to the user now, in words, from the tool results above. Do not call any tool.]' }], tools: TOOL_DEFS }, null, st); } catch (e) { if (e.stopped) throw e; }
+          const a = acts.current; const TAB = { brief: 'Brief', overview: 'Overview', campaigns: 'Campaigns', diagnose: 'Diagnose', decide: 'Decide', manage: 'Manage', data: 'Data' };
+          const did = [...a.ops.map((o) => `I set ${o.fields.map((f) => `${f.label} to ${f.value}`).join(' and ')} in ${o.section || 'that section'} on the ${TAB[o.tab] || o.tab} tab.`), ...(a.show?.stops?.length ? [`The cursor is showing ${a.show.stops.map((x) => `${x.row || x.section || 'the page'} on ${TAB[x.tab] || x.tab}`).join(', then ')}.`] : []), ...(proposals.length ? ['A card below is waiting for your confirmation.'] : [])];
+          out.text = again && !again.toolCalls?.length && String(again.text || '').trim() ? again.text : did.length ? `Done. ${did.join(' ')}` : 'I looked the data up but did not manage to put the answer into words. Please ask again, or rephrase the question.';
+          out.toolCalls = []; convo.current.push({ role: 'assistant', text: out.text });
+        }
         if (!out.toolCalls?.length) { const bid = `b${Date.now().toString(36)}`; const a = acts.current; setItems((p) => [...p, { type: 'bot', bid, text: out.text || '(no answer)', trace, asOf: c.asOf, shown: a.show?.stops || null }, ...proposals]); setTimeout(() => perform(a, bid, out.text), 200); return; }
         const results = [];
         for (const call of out.toolCalls) {
