@@ -143,3 +143,8 @@ export function SortTable({ columns, rows, initialSort, onRowClick, rowKey }) {
 }
 
 export const Field = ({ label, children, hint }) => <label className="field"><span>{label}</span>{children}{hint && <em>{hint}</em>}</label>;
+
+// A collapsed section: the title stays visible, the detail opens on click. Content stays in the page so the pointer can find it.
+export function Fold({ title, hint, children, open = false }) {
+  return <details className="fold" open={open || undefined}><summary>{title}{hint && <small>{hint}</small>}</summary><div className="fold-b">{children}</div></details>;
+}

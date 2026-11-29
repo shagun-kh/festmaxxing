@@ -25,7 +25,7 @@ async function moveTo(el, where = 'head') {
 async function click() { const p = pointer(); p.classList.add('click'); await sleep(220); p.classList.remove('click'); }
 function light(el) { el.classList.add('guide-hl'); lit.push(el); }
 function clear() { for (const el of lit) el.classList.remove('guide-hl'); lit = []; }
-async function bringIntoView(el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); await sleep(520); }
+async function bringIntoView(el) { for (let d = el.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) d.open = true; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); await sleep(520); }
 
 // Best matching element by how many of the wanted words its text holds.
 function best(els, want, textOf) {

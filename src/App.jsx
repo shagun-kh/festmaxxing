@@ -40,6 +40,8 @@ export default function App() {
   const [manageAction, setManageAction] = useState(null);
   const [menu, setMenu] = useState(false);
   const [nav, setNav] = useState(false);
+  const [sim, setSim] = useState(false); const simRef = useRef(null);
+  useEffect(() => () => clearInterval(simRef.current), []);
   useEffect(() => { const h = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(false); }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h); }, []);
   useEffect(() => { const h = () => setChat(true); window.addEventListener('gc-ask', h); return () => window.removeEventListener('gc-ask', h); }, []);
   const setLayout = (v) => { try { localStorage.setItem('gc-layout', v); } catch { /* storage blocked */ } const u = new URL(window.location.href); if (u.searchParams.has('v')) { u.searchParams.set('v', v); window.history.replaceState(null, '', u); } setLayoutState(v); setTab((t) => (v === '2' ? (t === 'overview' ? 'brief' : t) : t === 'brief' ? 'overview' : t)); if (v === '2' && window.innerWidth > 1100) setChat(true); };
@@ -51,6 +53,10 @@ export default function App() {
   const eventDay = info.eventStart?.slice(0, 10);
   const afterEvent = info.eventEnd && info.end > info.eventEnd.slice(0, 10);
   const quick = [['Event eve', eventDay ? addDays(eventDay, -1) : null], [afterEvent ? 'See final results' : 'Latest', info.end]].filter(([, d]) => d && d >= info.start && d <= info.end);
+  // Simulate journey: replay the campaign from its first day, one day per tick, so every number on screen moves.
+  const stopSim = () => { clearInterval(simRef.current); simRef.current = null; setSim(false); };
+  const startSim = () => { let d = info.start; s.setAsOf(d); setSim(true); clearInterval(simRef.current); simRef.current = setInterval(() => { d = addDays(d, 1); if (d > info.end) { stopSim(); return; } s.setAsOf(d); }, 300); };
+  const pick = (d) => { if (simRef.current) stopSim(); s.setAsOf(d); };
   const onUpload = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await s.uploadWorkbook(f); } catch (x) { s.notify(x.message); } };
   const openTask = (draft) => { setTaskDraft(draft); setTab('manage'); document.querySelector('.content')?.scrollTo(0, 0); if (window.innerWidth <= 1100) setChat(false); };
   const go = (k) => { setTab(k); setNav(false); document.querySelector('.content')?.scrollTo(0, 0); };
@@ -59,11 +65,12 @@ export default function App() {
   const phase = snapshot.phase === 'pre_event' ? ['info', `${snapshot.daysToEvent} day${snapshot.daysToEvent === 1 ? '' : 's'} to event`] : snapshot.phase === 'during_event' ? ['warn', 'Event in progress'] : ['good', 'Event finished'];
   const create = (fn) => () => { setMenu(false); fn(); };
   const asofCtl = (
-    <div className="asof" title="Every number in the app and the copilot is computed as of the end of this day. Later outcomes are hidden.">
+    <div className={`asof ${sim ? 'simming' : ''}`} title="Every number in the app and the copilot is computed as of the end of this day. Later outcomes are hidden.">
       <b>As of</b>
-      <input type="date" value={asOf} min={info.start} max={info.end} onChange={(e) => e.target.value && s.setAsOf(e.target.value)} aria-label="As-of date" />
-      <input type="range" min={0} max={total} value={pos} onChange={(e) => s.setAsOf(addDays(info.start, Number(e.target.value)))} aria-label="As-of date slider" />
-      {quick.map(([l, d]) => <button key={l} className={`seg ${asOf === d ? 'on' : ''}`} onClick={() => s.setAsOf(d)}>{l}</button>)}
+      <input type="date" value={asOf} min={info.start} max={info.end} onChange={(e) => e.target.value && pick(e.target.value)} aria-label="As-of date" />
+      <input type="range" min={0} max={total} value={pos} onChange={(e) => pick(addDays(info.start, Number(e.target.value)))} aria-label="As-of date slider" />
+      {quick.map(([l, d]) => <button key={l} className={`seg ${!sim && asOf === d ? 'on' : ''}`} onClick={() => pick(d)}>{l}</button>)}
+      {total > 1 && <button className={`seg sim ${sim ? 'on' : ''}`} onClick={sim ? stopSim : startSim} title="Replays the campaign day by day from the first date, so you can watch every number, chart and signal change. Click again to stop.">{sim ? '■ Stop' : '▶ Simulate journey'}</button>}
     </div>
   );
   const actions = (<>

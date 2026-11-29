@@ -1,7 +1,7 @@
 // Metric tree calculator and experiment cards.
 import { createRequire } from 'module'; const { chromium } = createRequire('/')('playwright');
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1600, height: 1000 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
-await p.goto(process.argv[2] || 'http://localhost:3000/?v=1'); await p.waitForSelector('.mtree');
+await p.goto(process.argv[2] || 'http://localhost:3000/?v=1'); await p.waitForSelector('.kpis'); await p.click('.fold summary:has-text("Metric tree")'); await p.waitForSelector('.mtree');
 console.log('TREE:', (await p.textContent('.mtree')).replace(/\s+/g, ' ').slice(0, 330));
 console.log('DEFAULT:', (await p.textContent('.mt-out')).slice(0, 120));
 await p.fill('.mt-form input >> nth=0', '3150'); await p.fill('.mt-form input >> nth=3', '2000'); await p.locator('.mt-form input >> nth=3').blur(); await p.waitForTimeout(300);

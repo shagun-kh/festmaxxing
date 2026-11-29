@@ -34,17 +34,17 @@ export default function Diagnose({ openTask }) {
               {!top.length && <tr><td colSpan={6} className="muted">No campaign is materially below the portfolio average at any stage.</td></tr>}</tbody></table></div>
           <p className="sub mt">Stage totals: {s.stageSummary.map((x) => `${x.stage} ${pct(x.rate)} (${nf(x.dropped)} dropped)`).join(' · ')}</p>
         </Card>
-        <Card how={"Impr → Click = clicks / impressions. Click → Session = sessions / clicks. Identified → Reg = registered / identified. Reg → Confirmed = confirmed / registered. Confirmed → Attended = attended / confirmed. Shading ranks each column from its lowest to highest value."} title="Conversion matrix" sub="Each stage's conversion by campaign. Darker = higher within the column.">
-          <div className="table-wrap"><table className="tbl heat"><thead><tr><th>Campaign</th>{stageCols.map(([k, l]) => <th key={k} className="num">{l}</th>)}</tr></thead>
-            <tbody>{rows.map((r) => <tr key={r.campaign_id}><td>{r.campaign_name}</td>{stageCols.map(([k, , d]) => { const [lo, hi] = range(k); return <td key={k} className="h" style={shade(r[k], lo, hi)}>{pct(r[k], d || 1)}</td>; })}</tr>)}</tbody></table></div>
-          <p className="sub mt">Impression and click rates use anonymous event counts; the other stages use identified people.</p>
+        <Card how={"Daily count of the chosen metric from the source records (optionally one campaign), summed into 7-day buckets when Weekly is ticked."} title="Trend" sub="What is moving, by day or week, up to the selected date" right={<div className="row">
+          <select value={metric} onChange={(e) => setMetric(e.target.value)} aria-label="Metric">{Object.entries(METRICS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          <select value={camp} onChange={(e) => setCamp(e.target.value)} aria-label="Campaign"><option value="">All campaigns</option>{tables.campaigns.map((c) => <option key={c.campaign_id} value={c.campaign_id}>{c.campaign_name}</option>)}</select>
+          <label className="row small"><input type="checkbox" checked={weekly} onChange={(e) => setWeekly(e.target.checked)} />Weekly</label></div>}>
+          <LineChart labels={labels} valueFormat={metric === 'spend' ? (v) => inr(v) : nf} datasets={[{ label: `${METRICS[metric]}${camp ? ` · ${tables.campaigns.find((c) => c.campaign_id === camp)?.campaign_name}` : ''}`, data }]} />
         </Card>
       </div>
-      <Card how={"Daily count of the chosen metric from the source records (optionally one campaign), summed into 7-day buckets when Weekly is ticked."} title="Trend" sub="What is moving, by day or week, up to the selected date" right={<div className="row">
-        <select value={metric} onChange={(e) => setMetric(e.target.value)} aria-label="Metric">{Object.entries(METRICS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        <select value={camp} onChange={(e) => setCamp(e.target.value)} aria-label="Campaign"><option value="">All campaigns</option>{tables.campaigns.map((c) => <option key={c.campaign_id} value={c.campaign_id}>{c.campaign_name}</option>)}</select>
-        <label className="row small"><input type="checkbox" checked={weekly} onChange={(e) => setWeekly(e.target.checked)} />Weekly</label></div>}>
-        <LineChart labels={labels} valueFormat={metric === 'spend' ? (v) => inr(v) : nf} datasets={[{ label: `${METRICS[metric]}${camp ? ` · ${tables.campaigns.find((c) => c.campaign_id === camp)?.campaign_name}` : ''}`, data }]} />
+      <Card how={"Impr → Click = clicks / impressions. Click → Session = sessions / clicks. Identified → Reg = registered / identified. Reg → Confirmed = confirmed / registered. Confirmed → Attended = attended / confirmed. Shading ranks each column from its lowest to highest value."} title="Conversion matrix" sub="Each stage's conversion by campaign. Darker = higher within the column.">
+        <div className="table-wrap"><table className="tbl heat"><thead><tr><th>Campaign</th>{stageCols.map(([k, l]) => <th key={k} className="num">{l}</th>)}</tr></thead>
+          <tbody>{rows.map((r) => <tr key={r.campaign_id}><td>{r.campaign_name}</td>{stageCols.map(([k, , d]) => { const [lo, hi] = range(k); return <td key={k} className="h" style={shade(r[k], lo, hi)}>{pct(r[k], d || 1)}</td>; })}</tr>)}</tbody></table></div>
+        <p className="sub mt">Impression and click rates use anonymous event counts; the other stages use identified people.</p>
       </Card>
       <Card how={"Registrations and spend in the trailing window ending on the selected date, compared with the same-length window just before it. Cost / reg = window spend / window registrations."} title={`What changed: last ${W} days vs the ${W} days before`} sub="Registrations and cost per registration by campaign, sorted by the biggest decline first">
         {prevSnap ? <div className="table-wrap"><table className="tbl"><thead><tr><th>Campaign</th><th className="num">Regs, last {W}d</th><th className="num">Regs, prior {W}d</th><th className="num">Change</th><th className="num">Spend, last {W}d</th><th className="num">Cost / reg now</th><th className="num">Cost / reg before</th></tr></thead>
