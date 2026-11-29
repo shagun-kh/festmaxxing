@@ -52,10 +52,10 @@ The copilot runs on the smallest current Claude model (Haiku), with prompt cachi
 
 | Limit | Default | Environment variable |
 |---|---|---|
-| Questions per browser per day | 60 | `CHAT_VISITOR_DAILY` |
-| Questions per browser per 10 minutes | 15 | `CHAT_BURST_10MIN` |
-| Questions per network (IP address) per day | 200 | `CHAT_NETWORK_DAILY` |
-| Questions from everyone per day | 800 | `CHAT_SITE_DAILY` |
+| Questions per browser per day | 500 | `CHAT_VISITOR_DAILY` |
+| Questions per browser per 60 minutes | 100 | `CHAT_VISITOR_HOURLY` |
+| Questions per network (IP address) per day | 1,000 | `CHAT_NETWORK_DAILY` |
+| Questions from everyone per day | 1,000 | `CHAT_SITE_DAILY` |
 | Question length | 2,000 characters | `CHAT_QUESTION_CHARS` |
 | Answer length | 2,000 tokens | `CHAT_ANSWER_TOKENS` |
 | Data lookups per question | 10 | fixed |
