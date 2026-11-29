@@ -1,0 +1,135 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { parseWorkbook, dedupe, applyOverlay, TABLES } from './engine/load.js';
+import { computeSnapshot, computeSeries, datasetInfo, DEFAULT_SETTINGS } from './engine/metrics.js';
+import { todayIso } from './format.js';
+
+const Ctx = createContext(null);
+export const useStore = () => useContext(Ctx);
+
+const LS_KEY = 'growth-center-state-v1';
+const EMPTY = { version: 0, tasks: [], overlays: {}, settings: {}, log: [] };
+
+// --- tiny IndexedDB helper for an uploaded workbook (too large for localStorage)
+function idb() {
+  return new Promise((resolve, reject) => {
+    const r = indexedDB.open('growth-center', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('files');
+    r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error);
+  });
+}
+async function idbGet(key) { try { const db = await idb(); return await new Promise((res, rej) => { const q = db.transaction('files').objectStore('files').get(key); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch { return null; } }
+async function idbSet(key, val) { try { const db = await idb(); await new Promise((res, rej) => { const tx = db.transaction('files', 'readwrite'); if (val == null) tx.objectStore('files').delete(key); else tx.objectStore('files').put(val, key); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch { /* ignore */ } }
+
+function readLocal() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || null; } catch { return null; } }
+function writeLocal(s) { try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch { /* ignore */ } }
+
+export function StoreProvider({ children }) {
+  const [base, setBase] = useState(null); // { raw, fieldGuide, readme, name, key, missing }
+  const [loadError, setLoadError] = useState(null);
+  const [state, setState] = useState(EMPTY);
+  const [ready, setReady] = useState(false);
+  const [saveStatus, setSaveStatus] = useState({ mode: 'local', text: 'Loading…' });
+  const [asOf, setAsOfRaw] = useState(null);
+  const [toast, setToast] = useState(null);
+  const serverOn = useRef(false); const serverVersion = useRef(null); const timer = useRef(null); const stateRef = useRef(EMPTY);
+  stateRef.current = state;
+
+  const notify = useCallback((text) => { setToast(text); setTimeout(() => setToast((t) => (t === text ? null : t)), 3500); }, []);
+
+  // Load dataset: uploaded copy in this browser if present, otherwise the original workbook.
+  const loadOriginal = useCallback(async () => {
+    const res = await fetch('/attendee-dataset.xlsx'); if (!res.ok) throw new Error('Could not load the original dataset file.');
+    const buf = await res.arrayBuffer(); const p = parseWorkbook(buf);
+    return { raw: p.tables, fieldGuide: p.fieldGuide, readme: p.readme, missing: p.missing, name: 'Attendee Dataset.xlsx (original)', key: 'original' };
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const up = await idbGet('uploaded');
+        if (up?.buf) { const p = parseWorkbook(up.buf); setBase({ raw: p.tables, fieldGuide: p.fieldGuide, readme: p.readme, missing: p.missing, name: `${up.name} (uploaded)`, key: `upload:${up.name}:${up.buf.byteLength}` }); } else setBase(await loadOriginal());
+      } catch (e) { try { setBase(await loadOriginal()); } catch (e2) { setLoadError(e2.message); } }
+      // Load saved state: shared server store when configured, otherwise this browser.
+      let s = readLocal();
+      try {
+        const r = await fetch('/api/state'); const j = await r.json();
+        if (j.configured) { serverOn.current = true; if (j.state) { s = j.state; } serverVersion.current = j.state?.version ?? null; setSaveStatus({ mode: 'server', text: 'All changes saved (shared)' }); } else setSaveStatus({ mode: 'local', text: 'Changes saved in this browser' });
+      } catch { setSaveStatus({ mode: 'local', text: 'Changes saved in this browser' }); }
+      if (s) setState({ ...EMPTY, ...s });
+      setReady(true);
+    })();
+  }, [loadOriginal]);
+
+  const persist = useCallback((next) => {
+    writeLocal(next);
+    if (!serverOn.current) { setSaveStatus({ mode: 'local', text: 'Changes saved in this browser' }); return; }
+    setSaveStatus({ mode: 'server', text: 'Saving…' });
+    clearTimeout(timer.current);
+    timer.current = setTimeout(async () => {
+      try {
+        const cur = stateRef.current;
+        const r = await fetch('/api/state', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ state: cur, baseVersion: serverVersion.current }) });
+        const j = await r.json();
+        if (j.conflict) { serverVersion.current = j.state.version; setState({ ...EMPTY, ...j.state }); writeLocal(j.state); notify('Someone else saved changes first. Loaded their version; please redo your last edit.'); setSaveStatus({ mode: 'server', text: 'Reloaded newer shared version' }); return; }
+        if (j.error) throw new Error(j.error);
+        serverVersion.current = cur.version; setSaveStatus({ mode: 'server', text: 'All changes saved (shared)' });
+      } catch (e) { setSaveStatus({ mode: 'server', text: 'Save failed: kept in this browser' }); }
+    }, 500);
+  }, [notify]);
+
+  const mutate = useCallback((fn, logText) => {
+    setState((prev) => {
+      const next = fn(prev);
+      next.version = Date.now();
+      if (logText) next.log = [{ ts: new Date().toISOString(), text: logText }, ...(prev.log || [])].slice(0, 300);
+      stateRef.current = next; persist(next);
+      return next;
+    });
+  }, [persist]);
+
+  const overlay = base ? state.overlays?.[base.key] || {} : {};
+  const deduped = useMemo(() => (base ? dedupe(base.raw) : null), [base]);
+  const tables = useMemo(() => (deduped ? applyOverlay(deduped.tables, overlay) : null), [deduped, overlay]);
+  const info = useMemo(() => (tables ? datasetInfo(tables) : null), [tables]);
+  const settings = useMemo(() => ({ ...DEFAULT_SETTINGS, ...(state.settings || {}) }), [state.settings]);
+  const effAsOf = info ? (asOf && asOf >= info.start && asOf <= info.end ? asOf : info.end) : null;
+  const snapshot = useMemo(() => (tables && effAsOf ? computeSnapshot(tables, effAsOf, settings) : null), [tables, effAsOf, settings]);
+  const series = useMemo(() => (tables ? computeSeries(tables) : null), [tables]);
+
+  const api = useMemo(() => {
+    if (!base || !tables) return null;
+    const key = base.key;
+    const setOverlay = (prev, k, row) => ({ ...prev, overlays: { ...prev.overlays, [key]: { ...(prev.overlays?.[key] || {}), [k]: row } } });
+    return {
+      upsertRow(table, row, logText) {
+        const id = row[TABLES[table].id]; if (id == null || id === '') throw new Error(`${TABLES[table].id} is required`);
+        mutate((p) => setOverlay(p, `${table}|${id}`, row), logText || `Saved ${TABLES[table].label} record ${id}`);
+      },
+      deleteRow(table, id) { mutate((p) => setOverlay(p, `${table}|${id}`, null), `Deleted ${TABLES[table].label} record ${id}`); },
+      addTask(task, source = 'manual') {
+        const id = `T-${Date.now().toString(36).toUpperCase()}`;
+        const t = { id, title: '', description: '', owner_name: '', campaign_id: '', due_date: '', status: 'todo', priority: 'medium', rationale: '', success_metric: '', ...task, source, created_at: new Date().toISOString() };
+        mutate((p) => ({ ...p, tasks: [t, ...p.tasks] }), `Task created (${source}): ${t.title}`);
+        return id;
+      },
+      updateTask(id, changes) { mutate((p) => ({ ...p, tasks: p.tasks.map((t) => (t.id === id ? { ...t, ...changes, updated_at: new Date().toISOString() } : t)) }), `Task ${id} updated: ${Object.entries(changes).map(([k, v]) => `${k}=${v}`).join(', ')}`); },
+      deleteTask(id) { mutate((p) => ({ ...p, tasks: p.tasks.filter((t) => t.id !== id) }), `Task ${id} deleted`); },
+      setSettings(changes) { mutate((p) => ({ ...p, settings: { ...p.settings, ...changes } }), `Thresholds / assumptions updated: ${Object.entries(changes).map(([k, v]) => `${k}=${v}`).join(', ')}`); },
+      resetEdits() { mutate((p) => ({ ...p, overlays: { ...p.overlays, [key]: {} } }), 'All data edits for this dataset were reset'); },
+      resetEverything() { mutate(() => ({ ...EMPTY }), 'Workspace reset'); },
+      async uploadWorkbook(file) {
+        const buf = await file.arrayBuffer(); const p = parseWorkbook(buf);
+        const need = ['Campaigns', 'People', 'Registrations'];
+        const miss = p.missing.filter((m) => need.includes(m));
+        if (miss.length) throw new Error(`This workbook is missing required sheets: ${miss.join(', ')}. Expected sheets: ${Object.values(TABLES).map((d) => d.sheet).join(', ')}.`);
+        await idbSet('uploaded', { buf, name: file.name });
+        setBase({ raw: p.tables, fieldGuide: p.fieldGuide, readme: p.readme, missing: p.missing, name: `${file.name} (uploaded)`, key: `upload:${file.name}:${buf.byteLength}` });
+        setAsOfRaw(null); notify(`Loaded ${file.name}. All analytics now use it.`);
+      },
+      async useOriginal() { await idbSet('uploaded', null); setBase(await loadOriginal()); setAsOfRaw(null); notify('Back on the original dataset.'); },
+    };
+  }, [base, tables, mutate, notify, loadOriginal]);
+
+  const value = { ready: ready && !!snapshot, loadError, base, tables, dupes: deduped?.dupes, info, snapshot, series, settings, state, overlay, editCount: Object.keys(overlay).length, asOf: effAsOf, setAsOf: setAsOfRaw, saveStatus, toast, notify, today: todayIso(), ...api };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}

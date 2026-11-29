@@ -1,0 +1,76 @@
+# Growth Command Center (RISA Growth APM assignment, Challenge A: Attendee Growth)
+
+A working analytics dashboard, campaign and task manager, and an embedded AI analyst for a college festival's attendee-growth campaign. Everything on screen and everything the chatbot says is computed live from the loaded dataset plus saved edits. Nothing is hardcoded, so changing the data changes the answers.
+
+## What is in the product
+
+| Tab | Brief requirement | What it does |
+|---|---|---|
+| Measure | Measure performance | Funnel, targets vs actuals (with the target plan in force on the date), budget, show rate, cost per attendee, pace and projection, registration status, gate check-ins |
+| Campaigns | Campaign KPIs | Per-campaign spend, conversions, show rate, cost per registration and attendee, opt-outs, scale/fix/stop signal, detail with weekly trend |
+| Diagnose | Diagnose performance | Bottlenecks ranked by people lost versus the portfolio-average conversion, conversion matrix, trends, "what changed" period comparison |
+| Decide | Support decisions | Scale / fix / stop signals with evidence and editable thresholds, budget re-allocation planner |
+| Manage | Manage execution | Tasks (owner, deadline, priority, status), campaign editing, new campaigns, daily result logging, team workload, activity log |
+| Data | Changed data | Browse, edit, add, delete any source record; upload a changed workbook; restore the original at any time |
+| Copilot | AI analyst | Answers from live data through tools, shows which data it read, proposes tasks and campaign changes that are saved only after the user confirms, and says when the data cannot answer |
+
+The **As of** date control at the top is a time machine: every number is computed as of the end of that day, and later outcomes are hidden (as the dataset's read-me requires). Before the event the app shows projections with labelled assumptions; after it, verified actuals.
+
+## Metric definitions (all computed in `src/engine/metrics.js`)
+
+- **Deduplication:** rows repeating a stable ID (`activity_id`, `history_id`, `event_id`, ...) count once. In the original data that removes 26 rows (2 daily marketing, 4 registration history, 20 check-ins).
+- **Identified people:** distinct `external` people with `first_seen_at` on or before the date. Internal, staff and test identities are excluded everywhere.
+- **Registrations:** distinct external people with a registration created on or before the date.
+- **Status:** the latest registration-history version per registration on or before the date.
+- **Verified attendee:** a distinct external person with at least one check-in that is both `admitted` and `verified`. Denied, pending and unverified records never count.
+- **Show rate:** verified registered attendees / registrations currently confirmed.
+- **Attribution:** the campaign recorded on the person's registration. Walk-ins are unattributed. This is single-source attribution; it does not prove incrementality.
+- **Cost per attendee:** posted campaign spend (net of credits) / attributed verified attendees.
+- **Signals:** a campaign's cost per attendee relative to the portfolio (scale at 0.8x or lower, fix at 1.2x or higher, stop at 2.0x or higher), plus show rate below 60% or opt-out rate above 8% means fix. All thresholds are editable in the Decide tab and are saved.
+
+Checked against an independent pandas implementation (`scripts/reference.py`) on the original data and on a deliberately changed copy: 3,625 identified, 2,800 registered, 2,500 confirmed, 2,050 verified attendees (1,925 registered + 125 walk-ins), spend Rs 2,74,000.
+
+## Assumptions (not in the data, always labelled in the UI)
+
+- Pre-event projection: trailing 14-day pace continues to the event, current confirmed share holds, show rate 75%, zero walk-ins. All editable.
+- Planner: attendees respond to spend as `baseline x (new spend / old spend)^0.7`. The elasticity and any venue capacity are user inputs, not observations.
+
+## How the copilot stays grounded
+
+The browser holds the data and exposes tools to the model (`src/engine/tools.js`): `get_overview`, `get_campaign_performance`, `get_time_series`, `query_data` (filter, group, aggregate any table), `describe_data` (fields, meanings, known gaps), `run_scenario`, `calculate` (exact arithmetic), `get_tasks`, and `propose_task`, `propose_task_update`, `propose_campaign_change`. The model must call tools for every number, so answers follow the current data, edits and uploaded files included. The `propose_*` tools only render a confirmation card; nothing is written until the user clicks Confirm. Each answer has a "Data used" expander showing the exact lookups. The server function (`api/chat.js`) is a thin proxy that keeps the API key secret.
+
+## Run it
+
+```bash
+npm install
+cp .env.example .env        # add GEMINI_API_KEY (free: https://aistudio.google.com/apikey)
+npm run build && npm start  # http://localhost:3000
+```
+
+### Deploy on Vercel
+
+1. Push this folder to a GitHub repository and import it at vercel.com/new (framework preset: Vite).
+2. Add the environment variable `GEMINI_API_KEY` and deploy.
+3. Optional, for edits shared across browsers: Vercel project > Storage > add "Upstash for Redis" and redeploy. Without it, edits and tasks persist in each visitor's browser.
+
+## Persistence
+
+Tasks, campaign edits, record edits, thresholds and the activity log are saved on every change: to the shared store when configured (Upstash Redis on Vercel, or a JSON file with `npm start`), and always to the browser as well. An uploaded workbook is kept in that browser's IndexedDB. The original dataset ships with the app and can be restored with one click.
+
+## Tools used
+
+React 18, Vite 6, Chart.js 4, SheetJS (xlsx parsing in the browser), Google Gemini API (free tier, function calling), Vercel (hosting and serverless function), optional Upstash Redis. Built with Claude Code. No template was used; the code in `src/`, `api/` and `lib/` was written for this assignment and verified with the scripts in `scripts/`.
+
+## Testing done
+
+- `scripts/reference.py` vs `scripts/check.mjs`: engine matches an independent pandas calculation on original and modified data.
+- `scripts/tools-test.mjs`: every copilot tool, including a query for a field that does not exist (returns a "data cannot answer" error to the model).
+- `scripts/e2e.mjs`, `scripts/e2e2.mjs`: browser tests of all tabs, chat to task with confirmation, persistence across reload, workbook upload, record edit, daily result logging, restore original.
+
+## Known limitations
+
+- One event edition only, so no year-on-year view. No demographics, city, revenue or venue capacity in the data; the copilot says so rather than guessing.
+- Single-source attribution; reach and impressions are anonymous counts and are never treated as people.
+- The shared store uses last-write-wins with a version check; it is not built for many simultaneous editors.
+- The free Gemini tier is rate limited; the server falls back across models and the chat shows a retry button.
+- No login. Anyone with the link can edit, which suits a demo but not production.

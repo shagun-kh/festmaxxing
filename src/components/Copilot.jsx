@@ -1,0 +1,118 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useStore } from '../store.jsx';
+import { TOOL_DEFS, executeTool, systemPrompt } from '../engine/tools.js';
+import { dfmt } from '../format.js';
+
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*(?!\s)([^*]+?)\*(?=[\s).,;:!?]|$)/g, '$1<i>$2</i>').replace(/`([^`]+)`/g, '<code>$1</code>');
+// Small markdown renderer (headings, lists, tables, bold, code). Input is escaped first.
+export function md(src) {
+  const lines = String(src || '').split('\n'); let html = ''; let i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    if (/^\s*\|.*\|\s*$/.test(l) && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1] || '')) {
+      const cells = (x) => x.trim().replace(/^\||\|$/g, '').split('|').map((c) => inline(c.trim()));
+      html += `<table><thead><tr>${cells(l).map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>`; i += 2;
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) { html += `<tr>${cells(lines[i]).map((c) => `<td>${c}</td>`).join('')}</tr>`; i++; }
+      html += '</tbody></table>'; continue;
+    }
+    if (/^\s*([-*•]|\d+[.)])\s+/.test(l)) {
+      const ord = /^\s*\d+[.)]\s+/.test(l); html += ord ? '<ol>' : '<ul>';
+      while (i < lines.length && /^\s*([-*•]|\d+[.)])\s+/.test(lines[i])) { html += `<li>${inline(lines[i].replace(/^\s*([-*•]|\d+[.)])\s+/, ''))}</li>`; i++; }
+      html += ord ? '</ol>' : '</ul>'; continue;
+    }
+    const h = /^#{1,4}\s+(.*)$/.exec(l); if (h) { html += `<h4>${inline(h[1])}</h4>`; i++; continue; }
+    if (l.trim() === '') { i++; continue; }
+    html += `<p>${inline(l)}</p>`; i++;
+  }
+  return html;
+}
+
+const SUGGEST = ['Are we on track for the attendee target?', 'Which campaigns should we scale, fix or stop, and why?', 'Where is the biggest bottleneck in the funnel?', 'What would you do with the unspent budget?'];
+const LABEL = { task: 'New task', task_update: 'Task update', campaign_change: 'Campaign change' };
+
+export default function Copilot({ onClose, goManage }) {
+  const s = useStore();
+  const [items, setItems] = useState([]); // UI timeline: {type:'user'|'bot'|'proposal'|'error', ...}
+  const [busy, setBusy] = useState(false); const [status, setStatus] = useState(''); const [input, setInput] = useState('');
+  const convo = useRef([]); const events = useRef([]); const live = useRef(s); live.current = s; const end = useRef(); const pid = useRef(0);
+  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [items, busy]);
+
+  const ctx = (proposals) => { const c = live.current; return { tables: c.tables, asOf: c.asOf, settings: c.settings, tasks: c.state.tasks, fieldGuide: c.base.fieldGuide, readme: c.base.readme, dupes: c.dupes, datasetName: c.base.name, editCount: c.editCount, today: c.today, propose: (p) => { const id = `P${++pid.current}`; proposals.push({ type: 'proposal', id, status: 'pending', ...p }); return id; } }; };
+
+  async function send(text) {
+    if (!text.trim() || busy) return;
+    setInput(''); setBusy(true); setStatus('Thinking…');
+    const note = events.current.length ? `[App events since your last reply: ${events.current.join(' ')}]\n` : ''; events.current = [];
+    convo.current.push({ role: 'user', text: note + text });
+    setItems((p) => [...p, { type: 'user', text }]);
+    const trace = []; const proposals = [];
+    try {
+      for (let step = 0; step < 10; step++) {
+        const c = ctx(proposals);
+        const res = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ system: systemPrompt(c), messages: convo.current, tools: TOOL_DEFS }) });
+        let out; try { out = await res.json(); } catch { throw new Error(`The AI service returned an unreadable response (${res.status}).`); }
+        if (!res.ok || out.error) throw new Error(out.error || `AI service error ${res.status}`);
+        convo.current.push({ role: 'assistant', text: out.text, toolCalls: out.toolCalls, raw: out.raw });
+        if (!out.toolCalls?.length) { setItems((p) => [...p, { type: 'bot', text: out.text || '(no answer)', trace, asOf: c.asOf }, ...proposals]); return; }
+        const results = [];
+        for (const call of out.toolCalls) {
+          setStatus(`Reading data: ${call.name.replace(/_/g, ' ')}…`);
+          let result;
+          try { result = executeTool(call.name, call.args || {}, ctx(proposals)); const size = JSON.stringify(result).length; if (size > 70000) result = { error: `Result too large (${size} characters). Narrow the query with filters, group_by or a smaller limit.` }; } catch (e) { result = { error: e.message }; }
+          trace.push({ name: call.name, args: call.args, error: result?.error, preview: JSON.stringify(result).slice(0, 1200) });
+          results.push({ id: call.id, name: call.name, result });
+        }
+        convo.current.push({ role: 'tool', results });
+        setStatus('Analysing…');
+      }
+      setItems((p) => [...p, { type: 'bot', text: 'I stopped after too many data lookups without reaching an answer. Please ask a narrower question.', trace }, ...proposals]);
+    } catch (e) {
+      // roll back the unanswered turn so the conversation stays valid
+      while (convo.current.length && convo.current[convo.current.length - 1].role !== 'user') convo.current.pop(); convo.current.pop();
+      setItems((p) => [...p, { type: 'error', text: e.message, retry: text }]);
+    } finally { setBusy(false); setStatus(''); }
+  }
+
+  function decide(id, ok) {
+    const it = items.find((x) => x.id === id); if (!it || it.status !== 'pending') return;
+    let msg;
+    if (ok) {
+      const p = it.payload; const st = live.current;
+      if (it.kind === 'task') { const tid = st.addTask(p, 'copilot'); msg = `User CONFIRMED proposal ${id}: task ${tid} "${p.title}" was created.`; st.notify('Task created. See the Manage tab.'); }
+      if (it.kind === 'task_update') { st.updateTask(p.task_id, p.changes); msg = `User CONFIRMED proposal ${id}: task ${p.task_id} updated.`; st.notify('Task updated'); }
+      if (it.kind === 'campaign_change') { const cur = st.tables.campaigns.find((c) => c.campaign_id === p.campaign_id); st.upsertRow('campaigns', { ...cur, ...p.changes }, `Campaign ${p.campaign_name} changed via copilot: ${Object.entries(p.changes).map(([k, v]) => `${k}=${v}`).join(', ')}`); msg = `User CONFIRMED proposal ${id}: campaign ${p.campaign_id} updated.`; st.notify('Campaign updated'); }
+    } else msg = `User DISMISSED proposal ${id}; nothing was saved.`;
+    events.current.push(msg);
+    setItems((p) => p.map((x) => (x.id === id ? { ...x, status: ok ? 'confirmed' : 'dismissed' } : x)));
+  }
+  const editPayload = (id, k, v) => setItems((p) => p.map((x) => (x.id === id ? { ...x, payload: { ...x.payload, [k]: v } } : x)));
+  const cname = (id) => s.tables.campaigns.find((c) => c.campaign_id === id)?.campaign_name || id || 'None';
+
+  return (
+    <aside className="copilot" aria-label="AI growth copilot">
+      <div className="cp-h"><div><b>Growth Analyst & Copilot</b><div className="muted small">Answers from the live data as of {dfmt(s.asOf)}</div></div><div className="row"><button className="btn sm" onClick={() => { convo.current = []; events.current = []; setItems([]); }}>New chat</button><button className="btn sm ghost" onClick={onClose} aria-label="Close copilot">✕</button></div></div>
+      <div className="cp-msgs">
+        {!items.length && <div><p className="muted small mb">Ask about performance, compare campaigns, test a what-if, or turn an insight into a task. I only use this app's current data, show which data I read, and tell you when the data can't answer.</p><div className="chips">{SUGGEST.map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}</div></div>}
+        {items.map((it, i) => {
+          if (it.type === 'user') return <div key={i} className="msg user">{it.text}</div>;
+          if (it.type === 'error') return <div key={i} className="err">{it.text} <button className="btn sm" onClick={() => send(it.retry)}>Retry</button></div>;
+          if (it.type === 'bot') return (<div key={i} className="msg bot"><div dangerouslySetInnerHTML={{ __html: md(it.text) }} />
+            {it.trace?.length > 0 && <details className="trace"><summary>Data used: {it.trace.length} lookup{it.trace.length > 1 ? 's' : ''} ({[...new Set(it.trace.map((t) => t.name))].join(', ')})</summary>{it.trace.map((t, j) => <pre key={j}>{t.name}({JSON.stringify(t.args)}){'\n'}→ {t.preview}{t.preview.length >= 1200 ? '…' : ''}</pre>)}</details>}</div>);
+          const p = it.payload;
+          return (<div key={i} className="proposal"><h4>{LABEL[it.kind]} · needs your confirmation</h4>
+            {it.kind === 'task' && <dl><dt>Title</dt><dd>{it.status === 'pending' ? <input style={{ width: '100%' }} value={p.title} onChange={(e) => editPayload(it.id, 'title', e.target.value)} /> : p.title}</dd><dt>Owner</dt><dd>{it.status === 'pending' ? <input value={p.owner_name} onChange={(e) => editPayload(it.id, 'owner_name', e.target.value)} /> : p.owner_name || '–'}</dd><dt>Campaign</dt><dd>{cname(p.campaign_id)}</dd><dt>Due</dt><dd>{it.status === 'pending' ? <input type="date" value={p.due_date} onChange={(e) => editPayload(it.id, 'due_date', e.target.value)} /> : dfmt(p.due_date)}</dd><dt>Priority</dt><dd>{p.priority}</dd><dt>Why</dt><dd>{p.rationale}</dd>{p.success_metric && <><dt>Success</dt><dd>{p.success_metric}</dd></>}{p.description && <><dt>Notes</dt><dd>{p.description}</dd></>}</dl>}
+            {it.kind !== 'task' && <dl><dt>{it.kind === 'task_update' ? 'Task' : 'Campaign'}</dt><dd>{p.title || p.campaign_name}</dd><dt>Changes</dt><dd>{Object.entries(p.changes).map(([k, v]) => `${k} → ${v}`).join(', ')}</dd><dt>Why</dt><dd>{p.rationale || '–'}</dd></dl>}
+            {it.status === 'pending' ? <div className="row"><button className="btn primary sm" onClick={() => decide(it.id, true)}>Confirm and save</button><button className="btn sm" onClick={() => decide(it.id, false)}>Dismiss</button></div> : <div className="row"><b>{it.status === 'confirmed' ? '✓ Saved' : '✕ Dismissed, nothing saved'}</b>{it.status === 'confirmed' && <button className="btn sm" onClick={goManage}>Open Manage</button>}</div>}
+          </div>);
+        })}
+        {busy && <div className="muted small">{status}</div>}
+        <div ref={end} />
+      </div>
+      <form className="cp-in" onSubmit={(e) => { e.preventDefault(); send(input); }}>
+        <textarea value={input} placeholder="Ask about the data…" onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input); } }} aria-label="Message the copilot" />
+        <button className="btn primary" disabled={busy || !input.trim()}>Send</button>
+      </form>
+    </aside>
+  );
+}

@@ -1,0 +1,17 @@
+import { callModel, providerName } from '../lib/llm.js';
+
+export const config = { maxDuration: 60 };
+
+export default async function handler(req, res) {
+  if (req.method === 'GET') return res.status(200).json({ provider: providerName() });
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  try {
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+    const { system, messages, tools } = body;
+    if (!Array.isArray(messages) || !messages.length) return res.status(400).json({ error: 'messages required' });
+    const out = await callModel({ system: String(system || ''), messages, tools: tools || [] });
+    return res.status(200).json(out);
+  } catch (e) {
+    return res.status(e.status && e.status >= 400 ? e.status : 500).json({ error: e.message || String(e) });
+  }
+}
