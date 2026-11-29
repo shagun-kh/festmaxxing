@@ -6,7 +6,7 @@ import { executeTool, TOOL_DEFS, systemPrompt } from '../src/engine/tools.js';
 const args = process.argv.slice(2); const sep = args.indexOf('--'); const [base, file = 'public/attendee-dataset.xlsx', asOf = '2025-04-20'] = args.slice(0, sep); const qs = args.slice(sep + 1);
 const p = parseWorkbook(fs.readFileSync(file)); const d = dedupe(p.tables);
 const proposals = []; const tasks = [];
-const ctx = () => ({ tables: d.tables, asOf, settings: {}, tasks, fieldGuide: p.fieldGuide, readme: p.readme, dupes: d.dupes, datasetName: file, today: new Date().toISOString().slice(0, 10), propose: (x) => { proposals.push(x); return `P${proposals.length}`; } });
+const ctx = () => ({ tables: d.tables, asOf, settings: {}, tasks, fieldGuide: p.fieldGuide, readme: p.readme, dupes: d.dupes, datasetName: file, today: new Date().toISOString().slice(0, 10), show: (x) => console.log('  [screen]', JSON.stringify(x)), tour: () => console.log('  [tour started]'), propose: (x) => { proposals.push(x); return `P${proposals.length}`; } });
 const convo = [];
 for (const q of qs) {
   convo.push({ role: 'user', text: q }); console.log(`\n=== USER: ${q}`);
