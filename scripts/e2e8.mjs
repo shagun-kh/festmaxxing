@@ -12,14 +12,14 @@ await p.click('.modal .btn.primary'); await p.waitForTimeout(400); console.log('
 await p.waitForTimeout(1500); await p.reload(); await p.waitForSelector('.trk-i'); console.log('tracker kept after refresh:', await p.locator('.trk-i').count());
 // start from scratch
 await p.click('.btn.ws'); await p.click('.menu button:has-text("Start from scratch")'); await p.fill('.modal input >> nth=0', 'Test Fest'); await p.click('.modal .btn.primary');
-await p.waitForSelector('.starter', { timeout: 15000 }); console.log('scratch mode:', (await p.textContent('.btn.ws')).trim(), '| event:', await p.textContent('.v2-meta b'), '| headline:', (await p.textContent('.st-lead')).slice(0, 70));
+await p.waitForSelector('.starter', { timeout: 15000 }); console.log('scratch mode:', (await p.textContent('.btn.ws')).trim(), '| event:', await p.getAttribute('.btn.ws', 'data-event'), '| headline:', (await p.textContent('.st-lead')).slice(0, 70));
 await p.waitForSelector('.msg.user'); console.log('guide kicked off:', (await p.textContent('.msg.user')).slice(0, 50)); await p.waitForTimeout(1500);
 for (const t of ['Overview', 'Campaigns', 'Diagnose', 'Decide', 'Manage', 'Data', 'Brief']) { await p.click(`.tab:has-text("${t}")`); await p.waitForTimeout(350); }
 console.log('all views open on a blank event, errors so far:', errs.length);
 await say('fill in a campaign form'); await p.waitForSelector('.modal'); await p.click('.modal .btn.primary'); await p.waitForTimeout(500); await p.click('.tab:has-text("Brief")'); console.log('first campaign added, starter gone:', await p.locator('.starter').count() === 0);
 await p.click('.seg.sim'); await p.waitForTimeout(1500); await p.click('.seg.sim'); 
-await p.waitForTimeout(1200); await p.reload(); await p.waitForSelector('.story'); console.log('scratch kept after refresh:', (await p.textContent('.btn.ws')).trim(), await p.textContent('.v2-meta b'));
+await p.waitForTimeout(1200); await p.reload(); await p.waitForSelector('.story'); console.log('scratch kept after refresh:', (await p.textContent('.btn.ws')).trim(), await p.getAttribute('.btn.ws', 'data-event'));
 // reset
-await p.click('.btn.ws'); await p.click('.menu button:has-text("Reset")'); await p.click('.modal .btn.primary'); await p.waitForFunction(() => document.querySelector('.v2-meta b')?.textContent.includes('CampusFest'), null, { timeout: 15000 }); await p.waitForTimeout(500);
+await p.click('.btn.ws'); await p.click('.menu button:has-text("Reset")'); await p.click('.modal .btn.primary'); await p.waitForFunction(() => document.querySelector('.btn.ws')?.dataset.event.includes('CampusFest'), null, { timeout: 15000 }); await p.waitForTimeout(500);
 console.log('reset:', (await p.textContent('.btn.ws')).trim(), '| trackers:', await p.locator('.trk-i').count(), '| chat cleared:', await p.locator('.msg').count() === 0, '| headline:', (await p.textContent('.st-lead')).slice(0, 50));
 console.log('errors:', errs.length ? errs : 'none'); await b.close();

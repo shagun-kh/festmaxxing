@@ -69,6 +69,7 @@ export default function App() {
   useEffect(() => { const h = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(false); if (wsRef.current && !wsRef.current.contains(e.target)) setWs(false); }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h); }, []);
   // The copilot can open any of the app's forms already filled in (fill_form tool). Nothing saves until the user presses Save.
   useEffect(() => { const h = (e) => { const { form, fields } = e.detail || {}; if (form === 'task') { setTaskDraft(fields || {}); setTab('manage'); } if (form === 'campaign') { setManageAction({ kind: 'campaign', initial: fields }); setTab('manage'); } if (form === 'daily_results') { setManageAction({ kind: 'daily', initial: fields }); setTab('manage'); } if (form === 'experiment') { setTab('manage'); setTimeout(() => window.dispatchEvent(new CustomEvent('gc-exp-form', { detail: fields })), 150); } }; window.addEventListener('gc-form', h); return () => window.removeEventListener('gc-form', h); }, []);
+  useEffect(() => { const h = () => setDialog('scratch'); window.addEventListener('gc-scratch', h); return () => window.removeEventListener('gc-scratch', h); }, []);
   useEffect(() => { const h = () => setChat(true); window.addEventListener('gc-ask', h); return () => window.removeEventListener('gc-ask', h); }, []);
   const setLayout = (v) => { try { localStorage.setItem('gc-layout', v); } catch { /* storage blocked */ } const u = new URL(window.location.href); if (u.searchParams.has('v')) { u.searchParams.set('v', v); window.history.replaceState(null, '', u); } setLayoutState(v); setTab((t) => (v === '2' ? (t === 'overview' ? 'brief' : t) : t === 'brief' ? 'overview' : t)); if (v === '2' && window.innerWidth > 1100) setChat(true); };
   if (s.loadError) return <div style={{ padding: 40 }}><div className="err">{s.loadError}</div></div>;
@@ -96,16 +97,16 @@ export default function App() {
       <input type="date" value={asOf} min={info.start} max={info.end} onChange={(e) => e.target.value && pick(e.target.value)} aria-label="As-of date" />
       <input type="range" min={0} max={total} value={pos} onChange={(e) => pick(addDays(info.start, Number(e.target.value)))} aria-label="As-of date slider" />
       {quick.map(([l, d]) => <button key={l} className={`seg ${!sim && asOf === d ? 'on' : ''}`} onClick={() => pick(d)}>{l}</button>)}
-      {total > 1 && <button className={`seg sim ${sim ? 'on' : ''}`} onClick={sim ? stopSim : startSim} title="Replays the campaign day by day from the first date, so you can watch every number, chart and signal change. Click again to stop.">{sim ? '■ Stop' : '▶ Simulate journey'}</button>}
+      {total > 1 && <button className={`seg sim ${sim ? 'on' : ''}`} onClick={sim ? stopSim : startSim} title="Replays the campaign day by day from the first date, so you can watch every number, chart and signal change. Click again to stop.">{sim ? '■ Stop' : <>▶ Simulate<span className="lbl"> journey</span></>}</button>}
     </div>
   );
   const scratch = s.base.key.startsWith('scratch:');
   const wsDo = (fn) => () => { setWs(false); fn(); };
   const workspace = (
-    <div className="menu-wrap" ref={wsRef}>
-      <button className="btn ws" onClick={() => setWs((m) => !m)} aria-haspopup="menu" aria-expanded={ws} title="Switch between the demo data and a blank event, or reset everything"><span className="live-dot" />{scratch ? 'From scratch' : s.base.key === 'original' ? 'Demo data' : 'Uploaded data'}<span className="caret">▾</span></button>
+    <div className="menu-wrap ws-wrap" ref={wsRef}>
+      <button className="btn ws" data-event={info.eventName} onClick={() => setWs((m) => !m)} aria-haspopup="menu" aria-expanded={ws} title={`${info.eventName} · ${s.base.name}${s.editCount ? ` · ${s.editCount} data edits` : ''} · ${s.saveStatus.text}. Switch between the demo data and a blank event, or reset everything.`}><span className="live-dot" /><span className="lbl2">{scratch ? 'From scratch' : s.base.key === 'original' ? 'Demo data' : 'Uploaded data'}</span><span className="caret">▾</span></button>
       {ws && <div className="menu" role="menu">
-        <div className="menu-l">Mode</div>
+        <div className="menu-l">{info.eventName}{s.editCount ? ` · ${s.editCount} edits` : ''}</div>
         <button role="menuitem" onClick={wsDo(() => { if (s.base.key !== 'original') s.useOriginal(); })}><Icon name="db" />Demo data{s.base.key === 'original' ? ' ✓' : ''}</button>
         <button role="menuitem" onClick={wsDo(() => setDialog('scratch'))}><Icon name="plus" />Start from scratch…</button>
         <hr />
@@ -122,7 +123,7 @@ export default function App() {
   </>);
   const actions = (<>
     <input ref={fileRef} type="file" accept=".xlsx,.xls" onChange={onUpload} style={{ display: 'none' }} />
-    <button className="btn" title="Load a new or changed workbook (.xlsx). Every chart, signal and copilot answer recalculates from it." onClick={() => fileRef.current.click()}><Icon name="upload" />{v2 ? 'Upload data' : 'Upload new data'}</button>
+    <button className="btn" title="Load a new or changed workbook (.xlsx). Every chart, signal and copilot answer recalculates from it." onClick={() => fileRef.current.click()}><Icon name="upload" /><span className="lbl">{v2 ? 'Upload data' : 'Upload new data'}</span></button>
     <div className="menu-wrap" ref={menuRef}>
       <button className="btn primary" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu}><Icon name="plus" />Create<span className="caret">▾</span></button>
       {menu && <div className="menu" role="menu">
@@ -137,7 +138,7 @@ export default function App() {
         <button role="menuitem" onClick={create(() => setLayout(v2 ? '1' : '2'))}><Icon name="home" />{v2 ? 'Switch to the classic dashboard' : 'Switch to the new co-work view'}</button>
       </div>}
     </div>
-    <button className={`btn icon ${chat ? 'on' : ''}`} onClick={() => setChat((c) => !c)} aria-label={chat ? 'Hide copilot' : 'Ask the copilot'} title={chat ? 'Hide copilot' : 'Ask the copilot'}><Icon name="chat" /></button>
+    <button className={`btn icon ${chat ? 'on' : ''}`} onClick={() => setChat((c) => !c)} aria-label={chat ? 'Hide the Agentic Copilot' : 'Open the Agentic Copilot'} title={chat ? 'Hide the Agentic Copilot' : 'Open the Agentic Copilot'}><Icon name="chat" /></button>
   </>);
   const tabBtn = ([k, l, ic]) => <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => go(k)}><Icon name={ic} />{l}{k === 'manage' && open > 0 && <span className="count">{open}</span>}</button>;
   const pages = (
@@ -159,8 +160,7 @@ export default function App() {
   if (v2) return (
     <div className="app v2">
       <div className="top">
-        <div className="logo"><span className="logo-mark" aria-hidden="true" />FestMaxx<small>Growth center</small></div>
-        <div className="v2-meta" title={`${s.base.name} · ${s.saveStatus.text}`}><b>{info.eventName}</b><small>{s.base.key === 'original' ? 'Original data' : s.base.key.startsWith('scratch:') ? 'Started from scratch' : 'Uploaded data'}{s.editCount ? ` · ${s.editCount} data edits` : ''}</small></div>
+        <div className="logo"><span className="logo-mark" aria-hidden="true" />FestMaxx</div>
         <div className="spacer" />
         {workspace}
         {asofCtl}
@@ -193,7 +193,7 @@ export default function App() {
           <nav className="tabs">{TABS.slice(1).map(tabBtn)}</nav>
         </div>
         <div className="side-sec">
-          <button className="side-cta" onClick={() => { setChat(true); setNav(false); }}><Icon name="chat" /><div><b>Ask the copilot</b><small>Answers from your data</small></div></button>
+          <button className="side-cta" onClick={() => { setChat(true); setNav(false); }}><Icon name="chat" /><div><b>Agentic Copilot</b><small>Answers and acts on your data</small></div></button>
           <div className="save" title="Where edits and tasks are stored"><span className="live-dot" />{s.saveStatus.text}{s.editCount ? ` · ${s.editCount} data edits` : ''}</div>
         </div>
       </aside>

@@ -36,7 +36,7 @@ export default function Brief({ go, openTask }) {
   const plan = `Set this up for my confirmation: ${weak[0] ? `${weak[0].signal.action === 'Stop / cut' ? 'stop' : 'fix'} ${weak[0].campaign_name}, ` : ''}${pre && unspent > 0 && scale.length ? `put the unspent ${inr(unspent)} behind ${scale.slice(0, 2).map((r) => r.campaign_name).join(' and ')}, ` : scale.length ? `back ${scale.slice(0, 2).map((r) => r.campaign_name).join(' and ')}, ` : ''}and give each owner involved one task due this week with a success metric.`;
   return (
     <div className="grid story">
-      {!camps.length && <div className="starter"><div><b>This event is a blank page.</b><p>There are no campaigns or results yet for {info.eventName}. Tell the copilot about your audience and team and it will set up campaigns, a day-by-day task plan and trackers for you to confirm.</p></div><button className="btn primary" onClick={() => ask('Guide me: ask what you need, then build my strategy day by day.')}>Build my strategy with the copilot</button></div>}
+      {!camps.length && <div className="starter"><div><b>This event is a blank page.</b><p>There are no campaigns or results yet for {info.eventName}. Tell the copilot about your audience and team and it will set up campaigns, a day-by-day task plan and trackers for you to confirm.</p></div><button className="btn primary" onClick={() => ask('Guide me: ask what you need, then build my strategy day by day.')}>Build my strategy with the Agentic Copilot</button></div>}
       {trackers.length > 0 && <Card title="Live trackers" sub="Numbers you asked to watch. They recalculate from the data whenever it or the date changes." how="Each tracker reads one metric from the same calculation as the rest of the app, for the whole event or one campaign, and compares it with the target you set. Before the event, attendees is the projection.">
         <div className="trk">{trackers.map((t) => { const st = trackerStatus(t, s); return <div key={t.id} className={`trk-i ${st.ok == null ? '' : st.ok ? 'good' : 'bad'}`}>
           <span>{t.label}</span><b>{fmtT(t.metric, st.value)}</b>
@@ -64,7 +64,7 @@ export default function Brief({ go, openTask }) {
           </div>
           <div className="st-chart"><LineChart height={170} labels={labels} datasets={[{ label: 'Confirmed', data: series.cum.confirmed.slice(0, n) }, { label: 'Registered', data: series.cum.registrations.slice(0, n) }, { label: 'Registration goal', data: series.targetOnDay.slice(0, n).map((t) => t?.registration_goal ?? null), borderColor: N[2], backgroundColor: N[2], borderDash: [5, 4], stepped: true }]} /></div>
         </div>
-        <div className="row mt"><button className="btn sm" onClick={() => ask(pre ? 'Are we on track for the attendee goal, and what would close the gap?' : 'Why did we miss or hit the attendee goal? Break the gap down.')}>Ask the copilot</button><button className="btn sm ghost" onClick={() => go('overview')}>All metrics</button></div>
+        <div className="row mt"><button className="btn sm" onClick={() => ask(pre ? 'Are we on track for the attendee goal, and what would close the gap?' : 'Why did we miss or hit the attendee goal? Break the gap down.')}>Ask the Agentic Copilot</button><button className="btn sm ghost" onClick={() => go('overview')}>All metrics</button></div>
       </Card>
 
       <Card title="What is holding us back?" sub={problems.length ? `The ${problems.length === 1 ? 'one thing' : `${problems.length} things`} costing the most attendees, from the data` : ''}>
@@ -83,7 +83,7 @@ export default function Brief({ go, openTask }) {
           {scale.length > 0 && <li><div><b>Back {scale.slice(0, 2).map((r) => r.campaign_name).join(' and ')}.</b><p>{scale.slice(0, 2).map((r) => `${r.campaign_name} costs ${inr(cost(r))} per ${pre ? 'expected ' : ''}attendee`).join('; ')}, against {inr(pre ? T.blended_cost_per_expected_attendee : T.blended_cost_per_attendee)} for the portfolio.</p></div><button className="btn sm" onClick={() => go('decide')}>See the signals</button></li>}
           <li><div><b>{open.length ? `${nf(open.length)} open task${open.length === 1 ? '' : 's'}${overdue ? `, ${nf(overdue)} overdue` : ''}.` : 'No tasks yet.'}</b><p>{open.length ? 'Owners, deadlines and campaign records are in Manage.' : 'Turn a problem above into a task, or let the copilot draft the whole plan.'}</p></div><button className="btn sm" onClick={() => go('manage')}>Open Manage</button></li>
         </ul>
-        <button className="btn primary mt" onClick={() => ask(plan)}>Have the copilot set this plan up</button>
+        <button className="btn primary mt" onClick={() => ask(plan)}>Have the Agentic Copilot set this up</button>
         <p className="sub">It drafts one brief with every change. Nothing is saved until you confirm.</p>
       </Card>
     </div>

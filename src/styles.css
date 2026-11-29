@@ -275,3 +275,25 @@ tr.guide-hl td { background: var(--brand-soft) !important; } tr.guide-hl { outli
 .trk-i span { display: block; font: 300 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding-right: 24px; } .trk-i b { display: block; font-size: 26px; font-weight: 400; margin-top: 6px; font-variant-numeric: tabular-nums; }
 .trk-i em { display: block; font-style: normal; font-size: 12px; color: var(--muted); margin-top: 8px; } .trk-i .btn { position: absolute; top: 6px; right: 6px; }
 .starter { background: #000; color: #fff; padding: 24px; display: flex; gap: 24px; align-items: center; justify-content: space-between; flex-wrap: wrap; } .starter b { font-size: 20px; font-weight: 400; } .starter p { margin: 8px 0 0; color: rgba(255,255,255,.7); max-width: 60ch; }
+
+/* ribbon: one row at laptop widths, two tidy rows on small screens; menus always open on screen */
+.v2 .top { flex-wrap: nowrap; gap: 8px; padding: 8px 12px 8px 0; min-width: 0; } .v2 .top > * { flex: none; } .v2 .top .spacer { flex: 1 1 0; min-width: 0; }
+.v2 .top .logo { padding: 0 12px 0 16px; } .v2 .top .btn, .v2 .asof .seg { white-space: nowrap; }
+.v2 .asof { min-width: 0; flex: 0 1 auto; } .v2 .asof input[type=range] { flex: 0 1 112px; min-width: 40px; width: 112px; }
+.ws-wrap .menu { left: 0; right: auto; } .menu { max-width: calc(100vw - 16px); }
+@media (max-width: 1500px) { .v2 .asof input[type=range] { width: 72px; flex-basis: 72px; } }
+@media (max-width: 1380px) { .v2 .top .btn .lbl, .v2 .asof .seg.sim .lbl { display: none; } .v2 .asof { gap: 4px; padding-left: 8px; } }
+@media (max-width: 1180px) { .v2 .asof input[type=range] { display: none; } }
+@media (max-width: 980px) { .v2 .top { flex-wrap: wrap; row-gap: 8px; padding-right: 8px; } .v2 .asof { order: 5; flex: 1 1 100%; margin: 0 0 0 8px; justify-content: space-between; } .v2 .asof input[type=range] { display: block; flex: 1 1 60px; } .v2 .asof .seg { display: block; } }
+@media (max-width: 560px) { .v2 .asof input[type=range] { display: none; } .v2 .asof .seg:not(.sim) { display: none; } .v2 .asof { justify-content: flex-start; } .v2 .top .logo { padding: 0 8px 0 12px; font-size: 15px; } .v2 .top { gap: 6px; } }
+
+@media (max-width: 560px) { .v2 .menu { position: fixed; left: 8px; right: 8px; top: 52px; width: auto; } }
+/* Agentic Copilot: capabilities and chat history */
+.cp-intro { font-size: 14px; margin: 0 0 16px; color: var(--text-2); } .cp-intro b { color: var(--text); font-weight: 500; }
+.chips.caps { gap: 0; align-items: stretch; border: 1px solid var(--line); margin-top: 8px; } .chips.caps button { border: 0; border-top: 1px solid var(--line-2); padding: 10px 12px; display: block; width: 100%; } .chips.caps button:first-child { border-top: 0; }
+.chips.caps b { display: block; font-weight: 500; font-size: 13px; } .chips.caps span { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; } .chips.caps button:hover b { color: var(--brand); }
+.hist-i { display: flex; gap: 4px; align-items: center; border-top: 1px solid var(--line-2); } .hist-i.on { border-left: 2px solid var(--brand); } .hist-o { flex: 1; min-width: 0; border: 0; background: transparent; text-align: left; padding: 10px 8px; cursor: pointer; } .hist-o:hover { background: var(--soft); }
+.hist-o b { display: block; font-weight: 500; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hist-o small { color: var(--muted); font-size: 12px; }
+.cp-h .row .btn { white-space: nowrap; }
+.cp-h { flex-wrap: wrap; row-gap: 8px; } .cp-h b { white-space: nowrap; } .cp-h > div:first-child { min-width: 0; } .cp-h .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 560px) { .v2 .top .lbl2 { display: none; } }

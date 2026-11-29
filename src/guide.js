@@ -11,7 +11,7 @@ let run = 0; let ptr = null; let hideTimer = null; let lit = [];
 function pointer() {
   if (ptr && document.body.contains(ptr)) return ptr;
   ptr = document.createElement('div'); ptr.className = 'guide-ptr'; ptr.setAttribute('aria-hidden', 'true');
-  ptr.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" /></svg><span>Copilot</span>';
+  ptr.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" /></svg><span>Agentic Copilot</span>';
   const chat = document.querySelector('.copilot')?.getBoundingClientRect();
   ptr.style.transform = `translate(${chat ? chat.left + 40 : window.innerWidth - 80}px, ${chat ? chat.top + 120 : 120}px)`;
   document.body.appendChild(ptr); return ptr;

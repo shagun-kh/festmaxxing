@@ -33,8 +33,20 @@ export function md(src) {
 const MAX_CHARS = 2000;
 const TABS = { overview: 'Overview', campaigns: 'Campaigns', diagnose: 'Diagnose', decide: 'Decide', manage: 'Manage', data: 'Data' };
 function clientId() { try { let id = localStorage.getItem('gc-client-id'); if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('gc-client-id', id); } return id; } catch { return ''; } }
-const SCRATCH = ['Guide me: build my strategy day by day', 'Suggest campaigns for my goal and budget, then set them up', 'Add trackers for registrations and cost per registration', 'Fill in a task form for my first launch step'];
-const SUGGEST = ['Are we on track for the attendee target?', 'Which campaigns should we scale, fix or stop, and why?', 'Where is the biggest bottleneck in the funnel?', 'Show me which campaign to cut and why', 'Execute this plan: stop the weakest campaign, put its budget behind the two cheapest, and give each owner a task for this week', 'Track cost per registration for Paid Social and fill in a task form to fix it'];
+// What the Agentic Copilot can do, each with an example that runs when clicked. `scratch` is the example used on a blank event.
+const CAPS = [
+  ['Answer from the data', 'Are we on track for the attendee target?', 'What do I need to set up before the data can say anything?'],
+  ['Diagnose why a number changed', 'Why did registrations dip in early March?', null],
+  ['Recommend what to scale, fix or stop', 'Which campaigns should we scale, fix or stop, and why?', 'Suggest campaigns for my goal and budget, then set them up'],
+  ['Show it on screen', 'Show me which campaign to cut and why', null],
+  ['Build a plan and execute it', 'Execute this plan: stop the weakest campaign, put its budget behind the two cheapest, and give each owner a task for this week', 'Guide me: build my strategy day by day'],
+  ['Fill in a form for you', 'Fill in a task form for the Paid Social owner to bring the opt-out rate under the threshold', 'Fill in a task form for my first launch step'],
+  ['Add a live tracker', 'Track cost per registration for Paid Social with a target under ₹120', 'Add trackers for registrations and cost per registration'],
+];
+const HIST_KEY = 'gc-chats-v1';
+function loadHistory() { try { const j = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); return Array.isArray(j) ? j : []; } catch { return []; } }
+function saveHistory(list) { let l = list.slice(0, 20); while (l.length) { try { localStorage.setItem(HIST_KEY, JSON.stringify(l)); return l; } catch { l = l.slice(0, -1); } } try { localStorage.removeItem(HIST_KEY); } catch { /* ignore */ } return l; }
+const newId = () => `c${Date.now().toString(36)}`;
 const LABEL = { plan: 'Plan', task: 'New task', task_update: 'Task update', campaign_change: 'Campaign change' };
 
 // One model round trip with a client timeout and automatic retries. "Failed to fetch" (a dropped connection,
@@ -59,7 +71,7 @@ async function callChat(payload, onRetry) {
   throw last;
 }
 const SAVE_KEY = 'gc-chat-v1';
-function loadChat() { try { const j = JSON.parse(sessionStorage.getItem(SAVE_KEY) || 'null'); if (j && Array.isArray(j.items) && Array.isArray(j.convo)) return j; } catch { /* ignore */ } return { items: [], convo: [], pid: 0 }; }
+function loadChat() { try { const j = JSON.parse(sessionStorage.getItem(SAVE_KEY) || 'null'); if (j && Array.isArray(j.items) && Array.isArray(j.convo)) return j; } catch { /* ignore */ } return { items: [], convo: [], pid: 0, id: newId() }; }
 
 export default function Copilot({ onClose, goManage, openTask, hidden }) {
   const s = useStore();
@@ -70,8 +82,13 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
   const startTour = () => { if (voiceSupported()) setVoice(true); setTimeout(() => guide(TOUR), 150); };
   const convo = useRef(saved.current.convo); const events = useRef([]); const live = useRef(s); live.current = s; const end = useRef(); const pid = useRef(saved.current.pid || 0);
   // The conversation survives closing the panel (it stays mounted) and a page refresh (kept for this browser tab).
-  useEffect(() => { if (busy) return; try { const j = JSON.stringify({ items, convo: convo.current, pid: pid.current }); if (j.length < 1500000) sessionStorage.setItem(SAVE_KEY, j); else sessionStorage.removeItem(SAVE_KEY); } catch { /* storage full or blocked */ } }, [items, busy]);
-  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [items, busy]);
+  const chatId = useRef(saved.current.id || newId()); const [history, setHistory] = useState(loadHistory); const [showHist, setShowHist] = useState(false);
+  // Chat history: every conversation is kept in this browser (the 20 most recent) and can be reopened.
+  useEffect(() => { if (busy || !items.some((x) => x.type === 'user')) return; const first = items.find((x) => x.type === 'user'); const entry = { id: chatId.current, title: String(first.text).slice(0, 80), ts: Date.now(), n: items.filter((x) => x.type === 'user').length, items, convo: convo.current, pid: pid.current }; if (JSON.stringify(entry).length > 400000) return; setHistory((h) => saveHistory([entry, ...h.filter((x) => x.id !== entry.id)])); }, [items, busy]);
+  const openChat = (h) => { if (busy) return; chatId.current = h.id; convo.current = h.convo || []; events.current = []; pid.current = h.pid || 0; setItems(h.items || []); setShowHist(false); };
+  const dropChat = (id) => { setHistory((h) => saveHistory(h.filter((x) => x.id !== id))); if (id === chatId.current) newChat(); };
+  useEffect(() => { if (busy) return; try { const j = JSON.stringify({ items, convo: convo.current, pid: pid.current, id: chatId.current }); if (j.length < 1500000) sessionStorage.setItem(SAVE_KEY, j); else sessionStorage.removeItem(SAVE_KEY); } catch { /* storage full or blocked */ } }, [items, busy]);
+  useEffect(() => { if (items.length || busy) end.current?.scrollIntoView({ behavior: 'smooth' }); }, [items, busy]);
 
   const ctx = (proposals) => { const c = live.current; return { tables: c.tables, asOf: c.asOf, settings: c.settings, tasks: c.state.tasks, fieldGuide: c.base.fieldGuide, readme: c.base.readme, dupes: c.dupes, datasetName: c.base.name, editCount: c.editCount, today: c.today, trackers: c.state.trackers || [], fillForm: (d) => window.dispatchEvent(new CustomEvent('gc-form', { detail: d })), tour: () => { setTimeout(() => guide(TOUR), 300); }, show: ({ tab, section, row, asOf }) => guide({ tab, section, row, say: `${asOf && asOf !== c.asOf ? `Setting the date to ${dfmt(asOf)}. ` : ''}Opening ${TABS[tab]}${section ? `, ${section}` : ''}${row ? `. Here is ${row}` : ''}.` }, asOf && asOf !== c.asOf ? { before: async ({ moveTo, click }) => { const el = document.querySelector('.asof'); if (el) { await moveTo(el, 'center'); await click(); } c.setAsOf(asOf); await new Promise((r) => setTimeout(r, 350)); } } : {}), propose: (p) => { const id = `P${++pid.current}`; proposals.push({ type: 'proposal', id, status: 'pending', ...p }); return id; } }; };
 
@@ -115,7 +132,7 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
   // Buttons elsewhere in the app can hand the copilot a question (see ask() in pages/Brief.jsx).
   const sendRef = useRef(send); sendRef.current = send; const busyRef = useRef(busy); busyRef.current = busy;
   useEffect(() => { const h = (e) => { const t = String(e.detail || ''); if (!t) return; if (busyRef.current) setInput(t); else sendRef.current(t); }; window.addEventListener('gc-ask', h); return () => window.removeEventListener('gc-ask', h); }, []);
-  const newChat = () => { convo.current = []; events.current = []; setItems([]); try { sessionStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } };
+  const newChat = () => { chatId.current = newId(); pid.current = 0; setShowHist(false); convo.current = []; events.current = []; setItems([]); try { sessionStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } };
   useEffect(() => { window.addEventListener('gc-new-chat', newChat); return () => window.removeEventListener('gc-new-chat', newChat); }, []);
 
   function decide(id, ok) {
@@ -138,11 +155,19 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
   const cname = (id) => s.tables.campaigns.find((c) => c.campaign_id === id)?.campaign_name || id || 'None';
 
   return (
-    <aside className="copilot" aria-label="AI growth copilot" hidden={hidden}>
-      <div className="cp-h"><div><b>Copilot</b><div className="muted small">Answers from the live data as of {dfmt(s.asOf)}</div></div><div className="row">{voiceSupported() && <button className={`btn sm ${voice ? 'voice-on' : ''}`} aria-pressed={voice} title={voice ? 'The copilot speaks its answers and what it is doing. Click to mute.' : 'Let the copilot speak its answers and what it is doing'} onClick={() => { setVoice(!voice); if (!voice) speak('Voice on. I will say what I am doing.'); }}>{voice ? 'Voice on' : 'Voice off'}</button>}<button className="btn sm" onClick={() => { convo.current = []; events.current = []; setItems([]); try { sessionStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } }}>New chat</button><button className="btn sm ghost" onClick={onClose} aria-label="Close copilot">✕</button></div></div>
+    <aside className="copilot" aria-label="Agentic Copilot" hidden={hidden}>
+      <div className="cp-h"><div><b>Agentic Copilot</b><div className="muted small">Answers and acts on the data as of {dfmt(s.asOf)}</div></div><div className="row">{voiceSupported() && <button className={`btn sm ${voice ? 'voice-on' : ''}`} aria-pressed={voice} title={voice ? 'The copilot speaks its answers and what it is doing. Click to mute.' : 'Let the copilot speak its answers and what it is doing'} onClick={() => { setVoice(!voice); if (!voice) speak('Voice on. I will say what I am doing.'); }}>{voice ? 'Voice on' : 'Voice off'}</button>}<button className={`btn sm hist-btn ${showHist ? 'voice-on' : ''}`} aria-pressed={showHist} title="Past conversations in this browser" onClick={() => setShowHist((v) => !v)}>History{history.length ? ` ${history.length}` : ''}</button><button className="btn sm" onClick={newChat}>New chat</button><button className="btn sm ghost" onClick={onClose} aria-label="Close copilot">✕</button></div></div>
       <div className="cp-msgs">
-        {!items.length && <div><p className="muted small mb">Every answer is computed from the loaded data, lists the lookups behind it, and says so when the data can't answer.</p><button className="btn primary sm mb" onClick={startTour}>Take the guided tour{voiceSupported() ? ' with voice' : ''}</button><div className="chips">{(s.tables.campaigns.length ? SUGGEST : SCRATCH).map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}</div></div>}
-        {items.map((it, i) => {
+        {showHist && <div className="hist"><div className="plan-k">Past conversations · kept in this browser</div>
+          {!history.length && <p className="muted small">No conversations yet. Ask something and it appears here.</p>}
+          {history.map((h) => <div key={h.id} className={`hist-i ${h.id === chatId.current ? 'on' : ''}`}><button className="hist-o" onClick={() => openChat(h)}><b>{h.title}</b><small>{new Date(h.ts).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} · {h.n} question{h.n === 1 ? '' : 's'}{h.id === chatId.current ? ' · open now' : ''}</small></button><button className="btn sm ghost" aria-label={`Delete conversation ${h.title}`} onClick={() => dropChat(h.id)}>✕</button></div>)}
+          <button className="btn sm mt" onClick={() => setShowHist(false)}>Back to the conversation</button></div>}
+        {!showHist && !items.length && <div><p className="cp-intro"><b>Describe it and I do it.</b> I answer from the loaded data, show you where it is on screen, and set things up for you to confirm. Nothing saves without your click.</p>
+          <div className="plan-k">What I can do · click one to try it</div>
+          <div className="chips caps">{CAPS.map(([cap, q, sq]) => { const text = s.tables.campaigns.length ? q : sq; return text ? <button key={cap} onClick={() => send(text)}><b>{cap}</b><span>{text}</span></button> : null; })}
+            <button onClick={() => window.dispatchEvent(new Event('gc-scratch'))}><b>Start a new event from scratch</b><span>A blank event, then I guide you day by day</span></button>
+            <button onClick={startTour}><b>Take the guided tour{voiceSupported() ? ' with voice' : ''}</b><span>I walk the pointer through every view and explain it</span></button></div></div>}
+        {!showHist && items.map((it, i) => {
           if (it.type === 'user') return <div key={i} className="msg user">{it.text}</div>;
           if (it.type === 'error') return <div key={i} className="err">{it.text}{it.retry && <> <button className="btn sm" onClick={() => send(it.retry)}>Retry</button></>}{it.draft && openTask && <> <button className="btn sm" onClick={() => openTask(it.draft)}>Create the task by hand{it.draft.owner_name ? ` for ${it.draft.owner_name}` : ''}</button></>}</div>;
           if (it.type === 'bot') return (<div key={i} className="msg bot"><div dangerouslySetInnerHTML={{ __html: md(it.text) }} />
@@ -164,7 +189,7 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
             {it.status === 'pending' ? <div className="row"><button className="btn primary sm" onClick={() => decide(it.id, true)}>Confirm and save</button><button className="btn sm" onClick={() => decide(it.id, false)}>Dismiss</button></div> : <div className="row"><b>{it.status === 'confirmed' ? '✓ Saved' : '✕ Dismissed, nothing saved'}</b>{it.status === 'confirmed' && <button className="btn sm" onClick={goManage}>Open Manage</button>}</div>}
           </div>);
         })}
-        {busy && <div className="muted small">{status}</div>}
+        {!showHist && busy && <div className="muted small">{status}</div>}
         {!busy && left != null && left <= 10 && <div className="muted small">{left > 0 ? `${left} copilot question${left === 1 ? '' : 's'} left today on this demo` : 'That was your last copilot question for today on this demo'}</div>}
         <div ref={end} />
       </div>
