@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useStore } from './store.jsx';
 import { addDays, daysBetween } from './engine/metrics.js';
 import { dfmt } from './format.js';
@@ -14,6 +14,7 @@ const TABS = [['overview', 'Measure'], ['campaigns', 'Campaigns'], ['diagnose', 
 
 export default function App() {
   const s = useStore();
+  const fileRef = useRef(null);
   const [tab, setTab] = useState('overview');
   const [chat, setChat] = useState(() => window.innerWidth > 1100);
   const [taskDraft, setTaskDraft] = useState(null); // prefilled task from a dashboard insight
@@ -24,6 +25,7 @@ export default function App() {
   const pos = daysBetween(info.start, asOf);
   const eventDay = info.eventStart?.slice(0, 10);
   const quick = [['Event eve', eventDay ? addDays(eventDay, -1) : null], ['Latest', info.end]].filter(([, d]) => d && d >= info.start && d <= info.end);
+  const onUpload = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await s.uploadWorkbook(f); } catch (x) { s.notify(x.message); } };
   const openTask = (draft) => { setTaskDraft(draft); setTab('manage'); };
   return (
     <div className="app">
@@ -38,6 +40,9 @@ export default function App() {
         </div>
         <div className="spacer" />
         <span className="save" title="Where edits and tasks are stored">{s.saveStatus.text}{s.editCount ? ` · ${s.editCount} data edits` : ''}</span>
+        <input ref={fileRef} type="file" accept=".xlsx,.xls" onChange={onUpload} style={{ display: 'none' }} />
+        <button className="btn" title="Load a new or changed workbook (.xlsx). Every chart, signal and copilot answer recalculates from it." onClick={() => fileRef.current.click()}>⬆ Upload new data</button>
+        {s.base.key !== 'original' && <button className="btn" onClick={() => s.useOriginal()}>Use original data</button>}
         <button className={`btn ${chat ? '' : 'primary'}`} onClick={() => setChat((c) => !c)}>{chat ? 'Hide copilot' : 'Ask the copilot'}</button>
       </div>
       <div className="body">

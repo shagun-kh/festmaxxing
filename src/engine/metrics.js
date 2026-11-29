@@ -40,7 +40,7 @@ export function datasetInfo(t) {
     ...t.registrations.map((r) => day(r.registered_at)), ...t.checkins.map((r) => day(r.occurred_at)),
     ...t.history.map((r) => day(r.effective_at)), ...t.interactions.map((r) => day(r.occurred_at)),
   ].filter(Boolean).sort();
-  const start = day(ev.history_start) || allDates[0] || '2025-01-01';
+  const start = day(ev.history_start) || allDates[0] || new Date().toISOString().slice(0, 10);
   let end = day(ev.history_end) || allDates[allDates.length - 1] || start;
   if (allDates.length && allDates[allDates.length - 1] > end) end = allDates[allDates.length - 1];
   return {

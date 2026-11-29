@@ -42,27 +42,27 @@ export default function Overview() {
       </div>
 
       <div className="grid g2">
-        <Card title="Identified funnel" sub="Distinct external people at each stage, as of the selected date">
+        <Card how={"Identified = distinct external people whose first_seen_at is on or before the selected date and who came through a campaign. Started registration = those with a registration_start interaction. Registered = distinct external people with a registration created by the date. Confirmed = registrations whose latest status version on the date is confirmed. Attended = distinct external people with at least one check-in that is admitted AND verified. Each percentage = this stage / previous stage. Duplicate rows with the same stable ID are counted once."} title="Identified funnel" sub="Distinct external people at each stage, as of the selected date">
           <Funnel stages={ppl} />
           <p className="sub mt">Walk-ins ({nf(T.walk_in_visitors)}) attend without a campaign or registration and are counted in attendees but not in this funnel.</p>
         </Card>
-        <Card title="Awareness activity (anonymous)" sub="Platform event counts. These are not unique people and cannot be joined to individuals.">
+        <Card how={"Sum of the daily platform counts (impressions, clicks, landing-page sessions) for all campaign-days on or before the selected date, after removing duplicate activity_id rows. Click rate = clicks / impressions. Session rate = sessions / clicks."} title="Awareness activity (anonymous)" sub="Platform event counts. These are not unique people and cannot be joined to individuals.">
           <Funnel stages={anon.map((a, i) => (i === 0 ? { ...a, conv_from_prev: null } : a))} />
           <p className="sub mt">Summed daily reach: {nf(T.reach_sum)} (double-counts people across days) · Anonymous registration-form starts: {nf(T.reg_starts_anon)}</p>
         </Card>
       </div>
 
       <div className="grid g2">
-        <Card title="Registrations vs goal" sub="Cumulative distinct people registered, with the goal in force on each day">
+        <Card how={"For each day: running count of distinct external people registered up to that day; running net count of registrations whose status became or stopped being confirmed; and the registration_goal from the target version in force that day (latest effective_at on or before it)."} title="Registrations vs goal" sub="Cumulative distinct people registered, with the goal in force on each day">
           <LineChart labels={labels} datasets={[{ label: 'Registered', data: series.cum.registrations.slice(0, n) }, { label: 'Currently confirmed', data: series.cum.confirmed.slice(0, n), borderColor: '#00b894', backgroundColor: '#00b894' }, { label: 'Registration goal', data: tOn('registration_goal'), borderColor: '#9aa0a6', backgroundColor: '#9aa0a6', borderDash: [5, 4], stepped: true }]} />
         </Card>
-        <Card title="Spend vs approved budget" sub="Cumulative posted spend, with the budget in force on each day">
+        <Card how={"Running sum of marketing_spend_inr per day (negative values are vendor credits) against marketing_budget_inr of the target version in force that day."} title="Spend vs approved budget" sub="Cumulative posted spend, with the budget in force on each day">
           <LineChart labels={labels} valueFormat={(v) => inr(v)} datasets={[{ label: 'Spend', data: series.cum.spend.slice(0, n) }, { label: 'Budget', data: tOn('marketing_budget_inr'), borderColor: '#9aa0a6', backgroundColor: '#9aa0a6', borderDash: [5, 4], stepped: true }]} />
         </Card>
       </div>
 
       <div className="grid g2">
-        <Card title="Targets vs actuals" sub={s.target ? `Plan in force: ${s.target.target_version} (effective ${dfmt(s.target.effective_at)})` : ''}>
+        <Card how={"% of target = actual / target. Gap = target − actual. Before the event: projected = actual + (average per day over the trailing pace window) × days left; projected attendees = projected registrations × current confirmed share × assumed show rate + assumed walk-ins. After the event the projection equals the actual. The assumptions are editable in the Decide tab."} title="Targets vs actuals" sub={s.target ? `Plan in force: ${s.target.target_version} (effective ${dfmt(s.target.effective_at)})` : ''}>
           <div className="table-wrap"><table className="tbl">
             <thead><tr><th>Goal</th><th className="num">Actual</th><th className="num">Target</th><th className="num">% of target</th><th className="num">Gap</th><th className="num">{pre ? 'Projected' : 'Final'}</th><th>Status</th></tr></thead>
             <tbody>{g.map((x) => { const money = x.isBudget; const f = money ? inr : (v) => nf(v); const ok = money ? x.projected <= x.target : x.on_track; return (
@@ -71,7 +71,7 @@ export default function Overview() {
           <p className="sub mt">{s.projection.note}</p>
           {s.targetVersions.length > 1 && <p className="sub">Target history: {s.targetVersions.map((v) => `${v.target_version} from ${dfmt(v.effective_at)} (${nf(v.unique_external_visitors_goal)} visitors, ${inr(v.marketing_budget_inr)})`).join(' → ')}</p>}
         </Card>
-        <Card title="Registration status now" sub="Latest status per registration on the selected date">
+        <Card how={"Each registration takes the status of its latest history version dated on or before the selected date. Ever cancelled / waitlisted = any version with that status; reconfirmed = those whose latest status is confirmed."} title="Registration status now" sub="Latest status per registration on the selected date">
           <BarChart horizontal height={170} labels={['Confirmed', 'Interested', 'Waitlisted', 'Cancelled']} datasets={[{ label: 'Registrations', data: [T.status.confirmed, T.status.interested, T.status.waitlisted, T.status.cancelled] }]} />
           <p className="sub mt">{nf(T.ever_cancelled)} registrations were cancelled at some point; {nf(T.reconfirmed_after_cancel)} of them are confirmed again. {nf(T.ever_waitlisted)} were ever waitlisted; {nf(T.waitlist_to_confirmed)} of those are now confirmed. {nf(T.opted_out_people)} people opted out of messages.</p>
         </Card>

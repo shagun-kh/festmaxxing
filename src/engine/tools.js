@@ -38,7 +38,7 @@ export const TOOL_DEFS = [
   },
   {
     name: 'query_data',
-    description: 'Flexible query over any table for questions the other tools do not cover: filter, group and aggregate. Tables: campaigns, targets, daily, people, interactions, registrations, history, checkins, tasks, event. Person-level tables also expose joined fields person_type, first_touch_source, has_registration, current_registration_status, registration_campaign_id, verified_attendee. group_by and metric fields may use day(field), week(field), month(field), hour(field), weekday(field). Call describe_data first if unsure which fields exist.',
+    description: 'Flexible query over any table for questions the other tools do not cover: filter, group and aggregate. Tables: campaigns, targets, daily, people, interactions, registrations, history, checkins, tasks, event. Person-level tables also expose every column of that person in the People table plus joined fields has_registration, current_registration_status, registration_campaign_id, verified_attendee. group_by and metric fields may use day(field), week(field), month(field), hour(field), weekday(field). Call describe_data first if unsure which fields exist.',
     parameters: {
       type: 'object',
       properties: {
@@ -108,17 +108,26 @@ export const TOOL_DEFS = [
   },
 ];
 
-export const KNOWN_GAPS = [
-  'No city, college, age, gender, course or other demographic fields for people.',
-  'No ticket price, revenue, sponsorship or per-attendee value, so ROI in rupees returned cannot be computed.',
-  'No venue capacity. Capacity is an assumption the user must supply.',
-  'No creative, ad-set, keyword or post-level detail; marketing activity is only per campaign per day.',
-  'No satisfaction, feedback or NPS data, and no reason codes for cancellations, denials or opt-outs.',
-  'Reach, impressions, clicks and sessions are anonymous counts, not unique people; summed reach double-counts.',
-  'Attribution is single-source (the recorded campaign on the registration / first campaign on the person). Multi-touch influence and true incrementality are not observable.',
-  'Only one event edition is present, so year-on-year comparisons are not possible.',
-  'Spend is posted ledger amounts per campaign per day; staff time and non-marketing costs are not included.',
+// Limits of the data are derived from the columns actually present in the loaded
+// dataset: a gap is reported only when no field name matches its concept.
+const GAP_RULES = [
+  [/city|college|institution|campus|age|gender|course|demograph|pincode|state/, 'No city, college, age, gender, course or other demographic fields for people.'],
+  [/price|revenue|ticket|payment|amount_paid|fee|sponsor/, 'No ticket price, revenue, sponsorship or per-attendee value, so return on spend in rupees cannot be computed.'],
+  [/capacity|venue/, 'No venue capacity. Capacity is an assumption the user must supply.'],
+  [/creative|ad_set|adset|keyword|post_id|ad_id/, 'No creative, ad-set, keyword or post-level detail; marketing activity is only per campaign per day.'],
+  [/satisfaction|feedback|nps|rating|reason/, 'No satisfaction, feedback or NPS data, and no reason codes for cancellations, denials or opt-outs.'],
+  [/touchpoint|attribution_model|last_touch/, 'Attribution is single-source (the campaign recorded on the registration / first campaign on the person). Multi-touch influence and true incrementality are not observable.'],
 ];
+export function knownGaps(tables) {
+  const fields = new Set();
+  for (const rows of Object.values(tables)) for (const r of (rows || []).slice(0, 50)) Object.keys(r).forEach((k) => fields.add(k.toLowerCase()));
+  const all = [...fields];
+  const out = GAP_RULES.filter(([re]) => !all.some((f) => re.test(f))).map(([, text]) => text);
+  out.push('Reach, impressions, clicks and sessions are anonymous counts, not unique people; summed reach double-counts.');
+  if ((tables.event || []).length <= 1) out.push('Only one event edition is present, so year-on-year comparisons are not possible.');
+  out.push('Spend is posted ledger amounts per campaign per day; staff time and non-marketing costs are not included.');
+  return out;
+}
 
 export function describeData(ctx) {
   const t = ctx.tables; const info = datasetInfo(t);
@@ -146,7 +155,7 @@ export function describeData(ctx) {
       show_rate: 'Verified registered attendees / registrations whose current status is confirmed.',
       cost_per_attendee: 'Campaign posted spend / verified attendees attributed to the campaign through their registration.',
     },
-    known_limits_of_the_data: KNOWN_GAPS,
+    known_limits_of_the_data: knownGaps(t),
   };
 }
 

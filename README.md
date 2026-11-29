@@ -30,6 +30,13 @@ The **As of** date control at the top is a time machine: every number is compute
 
 Checked against an independent pandas implementation (`scripts/reference.py`) on the original data and on a deliberately changed copy: 3,625 identified, 2,800 registered, 2,500 confirmed, 2,050 verified attendees (1,925 registered + 125 walk-ins), spend Rs 2,74,000.
 
+## Nothing is hardcoded
+
+- No campaign names, IDs, dates, targets or totals appear in the code; the only fixed things are the workbook's column names (its schema). `grep` the `src/` folder to check.
+- Every card has a "How this is calculated" expander with its formula.
+- **Upload new data (.xlsx)** in the top bar (also on the Data tab) replaces the dataset in the browser; every chart, signal and copilot answer recalculates. Sheet names may be the workbook's ("Daily Marketing") or the source names ("campaign_daily"). Extra columns are picked up automatically and become queryable by the copilot; the copilot's list of "what the data cannot answer" is derived from the columns actually present.
+- Verified with three workbooks: the original, one with changed spend, registrations, check-ins, targets and a new campaign, and one with renamed sheets plus an added column.
+
 ## Assumptions (not in the data, always labelled in the UI)
 
 - Pre-event projection: trailing 14-day pace continues to the event, current confirmed share holds, show rate 75%, zero walk-ins. All editable.

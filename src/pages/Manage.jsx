@@ -109,7 +109,7 @@ export default function Manage({ draft, clearDraft }) {
             <td><button className="btn sm" onClick={() => setCampForm({ isNew: false, initial: tables.campaigns.find((c) => c.campaign_id === r.campaign_id) })}>Edit</button></td></tr>)}</tbody></table></div>
       </Card>
       <div className="grid g2">
-        <Card title="Team workload" sub="Results and open work by owner">
+        <Card how={"Sums each owner\u2019s campaigns from the campaign table; open and overdue tasks are counted from the task list (overdue = due date before today and not done)."} title="Team workload" sub="Results and open work by owner">
           <table className="tbl"><thead><tr><th>Owner</th><th>Campaigns</th><th className="num">Spend</th><th className="num">{snapshot.phase === 'pre_event' ? 'Confirmed' : 'Attendees'}</th><th className="num">Open tasks</th><th className="num">Overdue</th></tr></thead>
             <tbody>{snapshot.owners.map((o) => <tr key={o.owner_name}><td>{o.owner_name}</td><td className="small">{o.campaigns.join(', ')}</td><td className="num">{inr(o.spend)}</td><td className="num">{nf(snapshot.phase === 'pre_event' ? o.confirmed : o.attendees)}</td><td className="num">{open.filter((t) => t.owner_name === o.owner_name).length}</td><td className="num">{state.tasks.filter((t) => t.owner_name === o.owner_name && overdue(t)).length}</td></tr>)}</tbody></table>
         </Card>

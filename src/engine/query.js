@@ -60,6 +60,8 @@ export function enrich(table, t, asOfEnd) {
     const p = people.get(r.person_id);
     const reg = table === 'registrations' ? r : regByPerson.get(r.person_id);
     const o = { ...r };
+    // bring every attribute of the person onto the row (so any extra people columns, e.g. a city, can be grouped on)
+    if (table !== 'people' && p) for (const [k, v] of Object.entries(p)) if (!(k in o)) o[k] = v;
     if (table !== 'people') { o.person_type = p?.person_type ?? null; o.first_touch_source = p?.first_touch_source ?? null; o.first_seen_at = p?.first_seen_at ?? null; }
     o.has_registration = !!reg;
     o.current_registration_status = reg ? latest.get(reg.registration_id)?.status ?? null : null;
@@ -92,7 +94,7 @@ export function queryData(t, asOf, args, extraTables = {}) {
   if (!group_by.length && !metrics.length) {
     let out = rows;
     if (sort_by) out = [...out].sort((a, b) => cmp(derive(sort_by, a), derive(sort_by, b)) * (sort_dir === 'asc' ? 1 : -1));
-    return { table, matched_rows: matched, returned: Math.min(matched, Math.min(limit, 50)), rows: out.slice(0, Math.min(limit, 50)), notes };
+    return { table, matched_rows: matched, returned: Math.min(matched, Math.min(limit, 25)), rows: out.slice(0, Math.min(limit, 25)), notes: [...notes, 'At most 25 raw rows are returned; use group_by and metrics to summarise all matched rows.'] };
   }
   const groups = new Map();
   for (const r of rows) {

@@ -48,10 +48,11 @@ export function LineChart({ labels, datasets, height = 260, valueFormat = nf, an
   return <div style={{ height }}><Line data={data} options={options} /></div>;
 }
 
-export const Card = ({ title, sub, right, children, className = '' }) => (
+export const Card = ({ title, sub, right, children, how, className = '' }) => (
   <section className={`card ${className}`}>
     {(title || right) && <header className="card-h"><div><h3>{title}</h3>{sub && <p className="sub">{sub}</p>}</div>{right}</header>}
     {children}
+    {how && <details className="how"><summary>How this is calculated</summary><div>{how}</div></details>}
   </section>
 );
 

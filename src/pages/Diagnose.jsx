@@ -28,25 +28,25 @@ export default function Diagnose({ openTask }) {
   return (
     <div className="grid">
       <div className="grid g2">
-        <Card title="Biggest bottlenecks" sub="People lost at a stage compared with converting at the portfolio-average rate. Larger = more to gain by fixing it.">
+        <Card how={"For each campaign and stage: rate = people out / people in. Portfolio rate = total out / total in across campaigns. People lost vs avg = people in × (portfolio rate − campaign rate). Rows are ranked by that number, so a small leak on a large campaign can outrank a big leak on a small one."} title="Biggest bottlenecks" sub="People lost at a stage compared with converting at the portfolio-average rate. Larger = more to gain by fixing it.">
           <div className="table-wrap"><table className="tbl"><thead><tr><th>Campaign</th><th>Stage</th><th className="num">Rate</th><th className="num">Portfolio</th><th className="num">People lost vs avg</th><th /></tr></thead>
             <tbody>{top.map((b, i) => <tr key={i}><td>{b.campaign_name}</td><td>{b.stage}</td><td className="num">{pct(b.rate)}</td><td className="num">{pct(b.portfolio_rate)}</td><td className="num"><b>{nf(b.shortfall_vs_avg)}</b></td><td><button className="btn sm" onClick={() => openTask({ title: `Fix ${b.stage} drop-off in ${b.campaign_name}`, campaign_id: b.campaign_id, owner_name: rows.find((r) => r.campaign_id === b.campaign_id)?.owner_name || '', rationale: `${b.stage} converts at ${pct(b.rate)} vs portfolio ${pct(b.portfolio_rate)} on ${nf(b.volume_in)} people: about ${nf(b.shortfall_vs_avg)} people lost versus average (as of ${asOf}).`, success_metric: `${b.stage} rate reaches ${pct(b.portfolio_rate)}` })}>+ Task</button></td></tr>)}
               {!top.length && <tr><td colSpan={6} className="muted">No campaign is materially below the portfolio average at any stage.</td></tr>}</tbody></table></div>
           <p className="sub mt">Stage totals: {s.stageSummary.map((x) => `${x.stage} ${pct(x.rate)} (${nf(x.dropped)} dropped)`).join(' · ')}</p>
         </Card>
-        <Card title="Conversion matrix" sub="Each stage's conversion by campaign. Darker = higher within the column.">
+        <Card how={"Impr → Click = clicks / impressions. Click → Session = sessions / clicks. Identified → Reg = registered / identified. Reg → Confirmed = confirmed / registered. Confirmed → Attended = attended / confirmed. Shading ranks each column from its lowest to highest value."} title="Conversion matrix" sub="Each stage's conversion by campaign. Darker = higher within the column.">
           <div className="table-wrap"><table className="tbl heat"><thead><tr><th>Campaign</th>{stageCols.map(([k, l]) => <th key={k} className="num">{l}</th>)}</tr></thead>
             <tbody>{rows.map((r) => <tr key={r.campaign_id}><td>{r.campaign_name}</td>{stageCols.map(([k, , d]) => { const [lo, hi] = range(k); return <td key={k} className="h" style={shade(r[k], lo, hi)}>{pct(r[k], d || 1)}</td>; })}</tr>)}</tbody></table></div>
           <p className="sub mt">Impression and click rates use anonymous event counts; the other stages use identified people.</p>
         </Card>
       </div>
-      <Card title="Trend" sub="What is moving, by day or week, up to the selected date" right={<div className="row">
+      <Card how={"Daily count of the chosen metric from the source records (optionally one campaign), summed into 7-day buckets when Weekly is ticked."} title="Trend" sub="What is moving, by day or week, up to the selected date" right={<div className="row">
         <select value={metric} onChange={(e) => setMetric(e.target.value)} aria-label="Metric">{Object.entries(METRICS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         <select value={camp} onChange={(e) => setCamp(e.target.value)} aria-label="Campaign"><option value="">All campaigns</option>{tables.campaigns.map((c) => <option key={c.campaign_id} value={c.campaign_id}>{c.campaign_name}</option>)}</select>
         <label className="row small"><input type="checkbox" checked={weekly} onChange={(e) => setWeekly(e.target.checked)} />Weekly</label></div>}>
         <LineChart labels={labels} valueFormat={metric === 'spend' ? (v) => inr(v) : nf} datasets={[{ label: `${METRICS[metric]}${camp ? ` · ${tables.campaigns.find((c) => c.campaign_id === camp)?.campaign_name}` : ''}`, data }]} />
       </Card>
-      <Card title={`What changed: last ${W} days vs the ${W} days before`} sub="Registrations and cost per registration by campaign, sorted by the biggest decline first">
+      <Card how={"Registrations and spend in the trailing window ending on the selected date, compared with the same-length window just before it. Cost / reg = window spend / window registrations."} title={`What changed: last ${W} days vs the ${W} days before`} sub="Registrations and cost per registration by campaign, sorted by the biggest decline first">
         {prevSnap ? <div className="table-wrap"><table className="tbl"><thead><tr><th>Campaign</th><th className="num">Regs, last {W}d</th><th className="num">Regs, prior {W}d</th><th className="num">Change</th><th className="num">Spend, last {W}d</th><th className="num">Cost / reg now</th><th className="num">Cost / reg before</th></tr></thead>
           <tbody>{change.map((c) => <tr key={c.name}><td>{c.name}</td><td className="num">{nf(c.regNow)}</td><td className="num">{nf(c.regPrev)}</td><td className="num"><Chip tone={c.dReg > 0 ? 'good' : c.dReg < 0 ? 'bad' : 'neutral'}>{c.dReg > 0 ? '▲ +' : c.dReg < 0 ? '▼ ' : ''}{nf(c.dReg)}</Chip></td><td className="num">{inr(c.spNow)}</td><td className="num">{inr(c.cprNow)}</td><td className="num">{inr(c.cprPrev)}</td></tr>)}</tbody></table></div> : <p className="muted">Not enough history before this date to compare periods.</p>}
       </Card>

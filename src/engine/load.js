@@ -53,18 +53,28 @@ export function normRow(row) {
   return out;
 }
 
+// Accept the workbook's sheet names, the CSV-style source names from the field guide, and case/spacing variants.
+const ALIASES = { event: ['event'], targets: ['targets', 'target'], campaigns: ['campaigns', 'campaign'], daily: ['dailymarketing', 'campaigndaily', 'daily'], people: ['people', 'persons', 'person'], interactions: ['interestandengagement', 'leadinteractions', 'interactions', 'engagement'], registrations: ['registrations', 'registration'], history: ['registrationhistory', 'history', 'statushistory'], checkins: ['checkins', 'checkin', 'attendance'] };
+const squash = (x) => String(x).toLowerCase().replace(/\.csv$/, '').replace(/[^a-z]/g, '');
+function findSheet(wb, key, def) {
+  if (wb.Sheets[def.sheet]) return wb.Sheets[def.sheet];
+  const name = wb.SheetNames.find((n) => ALIASES[key].includes(squash(n)));
+  return name ? wb.Sheets[name] : null;
+}
+
 export function parseWorkbook(arrayBuffer) {
   const wb = XLSX.read(arrayBuffer, { type: 'array', cellDates: false });
   const tables = {};
   const missing = [];
   for (const [key, def] of Object.entries(TABLES)) {
-    const ws = wb.Sheets[def.sheet];
+    const ws = findSheet(wb, key, def);
     if (!ws) { missing.push(def.sheet); tables[key] = []; continue; }
     const rows = XLSX.utils.sheet_to_json(ws, { defval: null, raw: true });
     tables[key] = rows.map(normRow);
   }
-  const fieldGuide = wb.Sheets['Field guide'] ? XLSX.utils.sheet_to_json(wb.Sheets['Field guide'], { defval: null }) : [];
-  const readme = wb.Sheets['Read me'] ? XLSX.utils.sheet_to_json(wb.Sheets['Read me'], { defval: null }) : [];
+  const fgName = wb.SheetNames.find((n) => squash(n) === 'fieldguide'); const rmName = wb.SheetNames.find((n) => squash(n) === 'readme');
+  const fieldGuide = fgName ? XLSX.utils.sheet_to_json(wb.Sheets[fgName], { defval: null }) : [];
+  const readme = rmName ? XLSX.utils.sheet_to_json(wb.Sheets[rmName], { defval: null }) : [];
   return { tables, fieldGuide, readme, missing };
 }
 

@@ -32,15 +32,15 @@ export default function Campaigns({ openTask }) {
   const byCost = [...rows].filter((r) => (pre ? r.cost_per_expected_attendee : r.cost_per_attendee) != null).sort((a, b) => (pre ? a.cost_per_expected_attendee - b.cost_per_expected_attendee : a.cost_per_attendee - b.cost_per_attendee));
   return (
     <div className="grid">
-      <Card title="Campaign performance" sub={`Click a row for the campaign's detail and trend. Attribution: the campaign recorded on each person's registration. As of ${dfmt(asOf)}.`}>
+      <Card how={"Per campaign, as of the date: Spend = sum of posted daily spend. Identified = external people whose first campaign is this one. Registered = distinct external people whose registration records this campaign. Id → Reg = registered / identified. Confirmed = latest status confirmed. Attended = verified attendees whose registration belongs to the campaign. Show rate = attended / confirmed. Cost / reg = spend / registered. Cost / attendee = spend / attended. Opt-out = people with an opted_out interaction / identified. Signal: see the Decide tab thresholds."} title="Campaign performance" sub={`Click a row for the campaign's detail and trend. Attribution: the campaign recorded on each person's registration. As of ${dfmt(asOf)}.`}>
         <SortTable columns={cols} rows={rows} rowKey={(r) => r.campaign_id} onRowClick={setSel} />
         {none && (none.attendees > 0 || none.identified > 0) && <p className="sub mt">Unattributed: {nf(none.identified)} identified walk-ins, {nf(none.attendees)} attended. They have no campaign or registration, which does not prove zero acquisition cost.</p>}
       </Card>
       <div className="grid g2">
-        <Card title={pre ? 'Cost per expected attendee' : 'Cost per verified attendee'} sub={pre ? `Spend / (confirmed × assumed ${pct(s.settings.assumedShowRate, 0)} show rate). Lower is better.` : 'Posted spend / attributed verified attendees. Lower is better.'}>
+        <Card how={"Before the event: spend / (confirmed × assumed show rate). After the event: spend / verified attendees attributed to the campaign."} title={pre ? 'Cost per expected attendee' : 'Cost per verified attendee'} sub={pre ? `Spend / (confirmed × assumed ${pct(s.settings.assumedShowRate, 0)} show rate). Lower is better.` : 'Posted spend / attributed verified attendees. Lower is better.'}>
           <BarChart horizontal height={Math.max(180, byCost.length * 34)} valueFormat={(v) => inr(v)} labels={byCost.map((r) => r.campaign_name)} datasets={[{ label: 'Cost', data: byCost.map((r) => (pre ? r.cost_per_expected_attendee : r.cost_per_attendee)) }]} />
         </Card>
-        <Card title="Share of spend vs share of outcome" sub={`A campaign taking more of the spend than it returns in ${pre ? 'confirmed registrations' : 'attendees'} is a candidate to fix or cut.`}>
+        <Card how={"Share of spend = campaign spend / total campaign spend. Share of outcome = campaign attendees / all campaign-attributed attendees (confirmed registrations before the event)."} title="Share of spend vs share of outcome" sub={`A campaign taking more of the spend than it returns in ${pre ? 'confirmed registrations' : 'attendees'} is a candidate to fix or cut.`}>
           <BarChart height={Math.max(220, 260)} valueFormat={(v) => `${Math.round(v)}%`} labelBars={rows.length <= 8} labels={rows.map((r) => r.campaign_name.split(' ').slice(0, 2).join(' '))} datasets={[{ label: 'Share of spend', data: rows.map((r) => (r.spend_share || 0) * 100) }, { label: pre ? 'Share of confirmed' : 'Share of attendees', data: rows.map((r) => (r.attendee_share || 0) * 100) }]} />
         </Card>
       </div>
