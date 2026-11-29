@@ -322,3 +322,7 @@ tr.guide-hl td { background: var(--brand-soft) !important; } tr.guide-hl { outli
 .cp-note { font-size: 12px; color: var(--muted); border-left: 2px solid var(--line); padding-left: 8px; }
 .cp-edit { font-size: 12px; background: var(--brand-soft); padding: 6px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--brand-line); }
 .btn.stop { background: #000; color: #fff; border-color: #000; }
+
+/* subtitles: the line being spoken, in step with the cursor */
+.guide-cap { bottom: 28px; max-width: min(760px, calc(100vw - 32px)); font-size: 16px; line-height: 1.4; padding: 12px 20px; text-align: center; background: rgba(0,0,0,.92); box-shadow: 0 8px 28px rgba(0,0,0,.25); }
+.guide-cap::before { content: 'Agentic Copilot'; display: block; font: 300 10px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: #8fb2ff; margin-bottom: 4px; }

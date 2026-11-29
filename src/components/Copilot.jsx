@@ -2,9 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { TOOL_DEFS, executeTool, systemPrompt } from '../engine/tools.js';
 import { dfmt } from '../format.js';
-import { guide, operate, stopGuide, TOUR } from '../guide.js';
+import { guide, operate, narrate, stopGuide, TOUR } from '../guide.js';
 import { diffUndo } from '../store.jsx';
-import { speak, speakable, voiceOn, setVoice, onVoiceChange, voiceSupported } from '../voice.js';
+import { speak, speakable, lines, voiceOn, setVoice, onVoiceChange, voiceSupported } from '../voice.js';
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*(?!\s)([^*]+?)\*(?=[\s).,;:!?]|$)/g, '$1<i>$2</i>').replace(/`([^`]+)`/g, '<code>$1</code>');
@@ -101,10 +101,11 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
     const c = live.current;
     if (a.show?.asOf && a.show.asOf !== c.asOf) { c.setAsOf(a.show.asOf); await new Promise((r) => setTimeout(r, 400)); }
     const typed = [];
-    for (const op of a.ops) { const prev = await operate(op); typed.push({ tab: op.tab, section: op.section, fields: prev.filter((f) => !f.missing).map((f) => ({ label: f.label, value: f.value })) }); }
+    const head = lines(text, 1)[0] || ''; let said = false;
+    for (const op of a.ops) { const prev = await operate(op, { intro: said ? '' : head }); said = true; typed.push({ tab: op.tab, section: op.section, fields: prev.filter((f) => !f.missing).map((f) => ({ label: f.label, value: f.value })) }); }
     if (typed.some((t) => t.fields.length)) setItems((p) => p.map((x) => (x.bid === bid ? { ...x, typed } : x)));
-    if (a.show?.stops?.length) await guide(a.show.stops.map((x) => ({ tab: x.tab, section: x.section, row: x.row, value: x.value, say: x.note || undefined })));
-    if (voiceOn() && text) speak(speakable(text), { queue: true });
+    if (a.show?.stops?.length) await guide(a.show.stops.map((x) => ({ tab: x.tab, section: x.section, row: x.row, value: x.value, say: x.note || undefined })), { intro: said ? '' : head });
+    else if (!said && voiceOn() && text) await narrate(lines(text, 3)); // no screen action: read the answer with subtitles
   }
   const stop = () => { if (stopper.current) { stopper.current.stopped = true; stopper.current.abort?.(); } stopGuide(); };
   const revertTyped = async (it) => { for (const t of it.typed) await operate(t, { animate: false }); setItems((p) => p.map((x) => (x.bid === it.bid ? { ...x, typed: null, typedReverted: true } : x))); s.notify('Typed values restored'); };

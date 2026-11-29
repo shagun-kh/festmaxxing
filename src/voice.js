@@ -20,14 +20,18 @@ export function speakable(text, max = 420) {
   if (t.length > max) { const cut = t.slice(0, max); t = cut.slice(0, Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), 120) + 1); }
   return t;
 }
-// Speaks if the voice is on. Always resolves, after the speech ends or after a reading-time fallback.
-export function speak(text, { queue = false } = {}) {
-  const wait = Math.min(14000, 700 + String(text || '').length * 62);
+// Speaks if the voice is on. onStart fires at the moment the words actually begin (or at once when the voice is off),
+// so whatever happens on screen can be started from it. Always resolves: when the speech ends, or after a reading time.
+export function speak(text, { queue = false, onStart } = {}) {
+  const len = String(text || '').length; const wait = Math.min(14000, 700 + len * 62);
   return new Promise((resolve) => {
-    const s = synth(); if (!text) return resolve();
-    if (!on || !s) return setTimeout(resolve, Math.min(wait, 2600));
-    let done = false; const end = () => { if (!done) { done = true; resolve(); } };
-    try { if (!queue) s.cancel(); const u = new SpeechSynthesisUtterance(text); const v = pickVoice(); if (v) u.voice = v; u.rate = 1.04; u.onend = end; u.onerror = end; s.speak(u); } catch { /* fall back to the timer */ }
-    setTimeout(end, wait + 1500);
+    let begun = false; const begin = () => { if (!begun) { begun = true; try { onStart?.(); } catch { /* ignore */ } } };
+    const s = synth(); if (!text) { begin(); return resolve(); }
+    if (!on || !s) { begin(); return setTimeout(resolve, Math.max(1500, Math.min(5200, 900 + len * 42))); }
+    let done = false; const end = () => { begin(); if (!done) { done = true; resolve(); } };
+    try { if (!queue) s.cancel(); const u = new SpeechSynthesisUtterance(text); const v = pickVoice(); if (v) u.voice = v; u.rate = 1.04; u.onstart = begin; u.onend = end; u.onerror = end; s.speak(u); } catch { /* fall back to the timers */ }
+    setTimeout(begin, 1200); setTimeout(end, wait + 1500);
   });
 }
+// Splits an answer into short lines for subtitles and speech.
+export function lines(text, max = 3) { return (speakable(text, 520).match(/[^.!?]+[.!?]+|[^.!?]+$/g) || []).map((x) => x.trim()).filter(Boolean).slice(0, max); }
