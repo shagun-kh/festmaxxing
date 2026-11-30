@@ -189,12 +189,20 @@ I checked the engine against an independent pandas script (`scripts/reference.py
 
 - Mumbai Live, for suburban rail ridership and Mithibai Kshitij footfall.
 - Careers360, for the number of colleges affiliated to the University of Mumbai and its applicant numbers.
-- TomTom Traffic Index 2025, as reported by Deccan Herald, for congestion rankings.
+- TomTom Traffic Index 2025, [as reported by Deccan Herald](https://www.deccanherald.com/india/karnataka/bengaluru/bengaluru-worlds-2nd-most-congested-city-commuters-lose-seven-days-a-year-on-roads-traffic-tom-tom-traffic-index-2025-3870635), for congestion rankings.
 - AISHE 2021-22, as reported by Siasat, for the number of colleges in Bengaluru Urban.
 - Inc42, for 2025 startup funding by city.
-- Wikipedia, for Mood Indigo footfall.
+- [Wikipedia, Mood Indigo (festival)](https://en.wikipedia.org/wiki/Mood_Indigo_(festival)), for Mood Indigo footfall.
+- [Careers360 news](https://news.careers360.com/iit-bombay-cancels-mood-indigo-pre-registrations-stops-entry-outsiders-crowd-chaos-seedhe-maut-concert-sonu-nigam-vicky-kaushal), for Mood Indigo stopping outside entry in December 2025.
 
-**Academic sources for the bets.** Duflo and Saez (2003); Hallsworth et al. (2015); Banerjee, Chandrasekhar, Duflo and Jackson (2019); Blake, Nosko and Tadelis (2015). Full references are in section 2.3.
+**Academic sources for the bets.**
+
+- Duflo and Saez (2003), "The Role of Information and Social Interactions in Retirement Plan Decisions", *Quarterly Journal of Economics*. [Working paper version at NBER](https://www.nber.org/papers/w8885).
+- Hallsworth et al. (2015), "Stating Appointment Costs in SMS Reminders Reduces Missed Hospital Appointments", *PLOS ONE*. [Full text at PubMed Central](https://pmc.ncbi.nlm.nih.gov/articles/PMC4569397).
+- Banerjee, Chandrasekhar, Duflo and Jackson (2019), "Using Gossips to Spread Information", *Review of Economic Studies*. [Publication page at MIT Economics](https://economics.mit.edu/research/publications/using-gossips-spread-information-theory-and-evidence-two-randomized-0).
+- Blake, Nosko and Tadelis (2015), "Consumer Heterogeneity and Paid Search Effectiveness: A Large-Scale Field Experiment", *Econometrica*. [Working paper version at NBER](https://www.nber.org/papers/w20171).
+
+I could not confirm a stable link for the Mumbai Live, Careers360 (University of Mumbai), Siasat and Inc42 articles in time, so those four are named without a link.
 
 ---
 
