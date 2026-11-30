@@ -258,6 +258,8 @@ FestMaxx is the tool I would use to run this plan every Monday. It opens on the 
 - **It answers only from the loaded data.** The model must call a tool for every number, so its answers follow the current data, including edits and uploaded files. Each answer lists the lookups it used, and it says so when the data cannot answer a question.
 - **It shows its evidence.** An on-screen cursor opens the right view, sets a filter if one is needed, and highlights only the row, figure or chart point the answer rests on, with a subtitle and an optional voice.
 - **It finds causes.** Asked why registrations dipped in early March, it compares every channel with the weeks before and ranks the causes.
+- **It stays in scope.** It answers vague questions about the event, such as "numbers?" or "what's wrong?", by reading them as the closest real question. It declines unrelated ones, such as trivia, coding or attempts to override its rules, in one line with three suggested questions.
+- **It stops only when told.** While it is generating, speaking or moving the cursor, the Stop button in its pane is the only thing that ends it, so a stray click does not cut it off.
 - **It acts, and a person confirms.** It types into forms, adds trackers, and turns a plan in plain words into one brief of budget moves and owner tasks. Nothing is saved until a person presses Confirm, and every change can be reverted.
 
 **Nothing is hardcoded.** No campaign names, dates, targets or totals appear in the code. Uploading a new workbook recalculates every chart, signal and answer. The time slider and the Simulate journey button replay the campaign day by day, and Start from scratch gives a blank event that the copilot helps to build.
@@ -289,14 +291,39 @@ To try the app without any key, start it with `MOCK_LLM=1 npm start`. The dashbo
 
 ---
 
-## 9. Tools used
+## 9. Tools and plans used, and what I reused, modified and verified
 
-- **Product:** React 18, Vite 6, Chart.js 4 and SheetJS, which parses the workbook in the browser.
-- **Copilot:** the Anthropic API with a small Claude model and tool calling, with the Google Gemini API as a fallback. The browser's built-in speech synthesis provides the voice.
-- **Hosting:** Vercel for the site and the two serverless functions, with optional Upstash Redis for shared state.
-- **Testing:** Playwright for the browser tests and a pandas script as an independent check of the metrics.
-- **Deck:** PptxGenJS, exported to PowerPoint and PDF.
-- **Build:** I built the product and the deck with Claude Code as my pair programmer. I did not use a template. I directed the design, checked the numbers and made the judgment calls, which are marked as mine throughout.
+### Tools and plans
+
+| Tool | What I used it for | Plan |
+|---|---|---|
+| React 18, Vite 6, Chart.js 4, react-chartjs-2, SheetJS | The product. SheetJS parses the workbook in the browser. | Free and open source |
+| Anthropic API, small Claude model with tool calling | The copilot | Paid per use through an API key, with no subscription |
+| Google Gemini API | Fallback model for the copilot | Free tier |
+| Browser speech synthesis | The copilot's voice | Built into the browser, free |
+| Vercel | Hosting and the two serverless functions | **[add your Vercel plan, for example Hobby]** |
+| Upstash Redis | Optional shared storage, not switched on in the live deployment | Not used |
+| Playwright and a pandas script | Browser tests and an independent check of the metrics | Free and open source |
+| PptxGenJS | The deck, exported to PowerPoint and PDF | Free and open source |
+| Claude Code | Pair programmer for the product, the deck and this README | **[add your Claude plan]** |
+
+### What I reused
+
+I reused open-source libraries only: React, Vite, Chart.js, react-chartjs-2, SheetJS, Playwright and PptxGenJS. I did not start from a template, a starter kit or anyone else's dashboard. The dataset is the one provided with the assignment, shipped unchanged. The interface borrows the colours and square corners of risalabs.ai as a nod to the brief, and it uses no RISA logo or assets.
+
+### What I modified
+
+Everything in `src/`, `api/`, `lib/` and `scripts/` was written for this assignment. I built it with Claude Code as my pair programmer and directed it through many rounds of review: I rejected a technical-heavy first layout in favour of the Brief, removed usage limits on the copilot, asked for the cursor to highlight exact rows and chart points and not whole sections, and tightened the copilot's scope after it answered trivia. The targets, the bets, the scores and every assumption marked as mine are my own judgment.
+
+### What I verified
+
+- **The metrics.** An independent pandas script (`scripts/reference.py`) reproduces the engine's figures on the original data and on a deliberately changed copy: 3,625 identified, 2,800 registered, 2,500 confirmed and 2,050 verified attendees.
+- **The target model.** The app's metric tree returns 3,929 and 5,422 confirmed registrations for my two targets, which matches the deck.
+- **The product.** Playwright browser tests in `scripts/` cover every view, uploading a changed workbook, editing records, the copilot's confirm-before-save flow, persistence across a reload, chat history, and stop, edit and revert.
+- **The cursor.** I ran 38 varied tester prompts against the live copilot. In 34 of them every stop landed on the exact evidence, and 74 of 77 cursor stops landed on an exact row, figure, tile or chart point. Before the fix, only 9 of 24 prompts did.
+- **Voice and subtitles.** A timing test confirms that each subtitle appears within a few milliseconds of its sentence starting and that each highlight lands while its sentence is being spoken.
+- **The copilot's scope.** On the live model, 16 of 16 off-topic prompts were declined without leaking an answer, and 17 of 17 vague in-scope prompts were answered.
+- **What I did not verify.** The public figures in section 2.1 are quoted from the sources named in section 5 and I did not check them against primary data. The effect sizes from the studies in section 2.3 are quoted for direction only.
 
 ---
 
