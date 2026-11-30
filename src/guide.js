@@ -46,9 +46,10 @@ function caption(text) {
   if (m && m.width > 320) { c.style.left = `${m.left + m.width / 2}px`; c.style.maxWidth = `${Math.min(760, m.width - 32)}px`; c.style.width = 'max-content'; } else { c.style.left = ''; c.style.maxWidth = ''; c.style.width = ''; }
   c.textContent = text; c.classList.add('on');
 }
-function cancel() { run++; hush(); clearTimeout(hideTimer); clear(); caption(''); ptr?.classList.remove('on'); hush(); }
+function cancel() { mark(false); run++; hush(); clearTimeout(hideTimer); clear(); caption(''); ptr?.classList.remove('on'); hush(); }
 // The user always wins: any real click, key or scroll stops the pointer and the voice.
-if (typeof window !== 'undefined') for (const ev of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(ev, (e) => { if (e.isTrusted && run && document.querySelector('.guide-ptr.on, .guide-cap.on')) cancel(); }, { capture: true, passive: true });
+// Only the Stop button in the copilot ends a narration: clicks, keys and scrolling elsewhere leave it running.
+const mark = (on) => { try { window.dispatchEvent(new CustomEvent('gc-guide', { detail: !!on })); } catch { /* ignore */ } };
 export const stopGuide = cancel;
 
 async function step(stop, id, after) {
@@ -64,9 +65,9 @@ async function step(stop, id, after) {
 const autoLine = ({ tab, section, row, value, point, selector }) => (selector || !tab ? '' : `${row || point ? `Here is ${row || point}` : `This is ${section || 'the page'}`}${(row || point) && section ? ` in ${section}` : ''} on the ${TAB_LABEL[tab] || tab} tab${value ? `: ${value}` : ''}.`);
 // Speaks a few lines one after another with matching subtitles, with no cursor movement.
 export async function narrate(list) {
-  const id = ++run; clearTimeout(hideTimer); clear();
+  const id = ++run; clearTimeout(hideTimer); clear(); mark(true);
   for (const line of list) { if (id !== run) return; await speak(line, { queue: true, onStart: () => { if (id === run) caption(line); } }); }
-  if (id === run) hideTimer = setTimeout(() => { if (id === run) caption(''); }, 900);
+  if (id === run) { mark(false); hideTimer = setTimeout(() => { if (id === run) caption(''); }, 900); }
 }
 // --- Finding the exact thing an answer is about: a figure, a row, a point on a chart, or a filter to set first. ---
 const num = (v) => { const m = String(v ?? '').replace(/[,\s]/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : null; };
@@ -169,7 +170,7 @@ function setNative(el, v) {
 }
 // fields: [{ label, value }]. Returns what each field held before, so the change can be reverted.
 export async function operate({ tab, section, fields }, { animate = true, intro } = {}) {
-  const id = ++run; clearTimeout(hideTimer); clear(); const prev = [];
+  const id = ++run; clearTimeout(hideTimer); clear(); const prev = []; if (animate) mark(true);
   const lead = animate && intro ? speak(intro, { queue: true, onStart: () => { if (id === run) caption(intro); } }) : null; // said while the cursor travels to the form
   try {
     if (animate) await stepCore({ tab, section }, id); else if (tab && TAB_LABEL[tab]) { const btn = [...document.querySelectorAll('.tab')].find((b) => b.textContent.trim().startsWith(TAB_LABEL[tab])); if (btn && !btn.classList.contains('on')) { btn.click(); await sleep(350); } }
@@ -188,7 +189,7 @@ export async function operate({ tab, section, fields }, { animate = true, intro 
       if (animate) { await talk; await sleep(150); }
     }
   } catch { /* never let the pointer break the chat */ }
-  if (animate && id === run) hideTimer = setTimeout(() => { if (id !== run) return; ptr?.classList.remove('on'); caption(''); setTimeout(() => id === run && clear(), 2500); }, 1800);
+  if (animate && id === run) { mark(false); hideTimer = setTimeout(() => { if (id !== run) return; ptr?.classList.remove('on'); caption(''); setTimeout(() => id === run && clear(), 2500); }, 1800); }
   return prev;
 }
 
@@ -197,13 +198,13 @@ export async function guide(stops, { before, intro } = {}) {
   const hasBrief = typeof document !== 'undefined' && [...document.querySelectorAll('.tab')].some((b) => b.textContent.trim().startsWith('Brief'));
   const list = (Array.isArray(stops) ? stops : [stops]).filter((x) => x && (x.tab !== 'brief' || hasBrief)); // the classic layout has no Brief
   if (!list.length || typeof document === 'undefined') return;
-  const id = ++run; clearTimeout(hideTimer); clear();
+  const id = ++run; clearTimeout(hideTimer); clear(); mark(true);
   try {
     if (before) await before({ moveTo, click, sleep });
     const lead = intro ? speak(intro, { queue: true, onStart: () => { if (id === run) caption(intro); } }) : null; // said while the cursor travels to the first stop
     for (let i = 0; i < list.length && id === run; i++) { if (i && list[i].tab !== list[i - 1].tab) clear(); await step(list[i], id, i ? null : lead); }
   } catch { /* the pointer is decoration; never let it break the chat */ }
-  if (id === run) hideTimer = setTimeout(() => { if (id !== run) return; ptr?.classList.remove('on'); caption(''); setTimeout(() => id === run && clear(), 2500); }, 2600);
+  if (id === run) { mark(false); hideTimer = setTimeout(() => { if (id !== run) return; ptr?.classList.remove('on'); caption(''); setTimeout(() => id === run && clear(), 2500); }, 2600); }
 }
 
 // A spoken walk through the app for a first-time user. The lines describe the interface only; no data is quoted.

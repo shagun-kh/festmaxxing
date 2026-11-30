@@ -30,7 +30,7 @@ for (const voice of [true, false]) {
     await p.evaluate(() => { window.__log.length = 0; }); await p.click('button:has-text("New chat")'); await p.click('button:has-text("Take the guided tour")');
     await p.waitForSelector('.guide-cap.on', { timeout: 30000 }); await p.waitForFunction(() => window.__log.filter((e) => e.k === 'voice-end').length >= 4, null, { timeout: 90000 });
     const tl = await p.evaluate(() => window.__log); check(tl, 'guided tour, first four stops');
-    await p.mouse.click(700, 500); await p.waitForTimeout(400); console.log('a click stops it: subtitle gone', !(await p.locator('.guide-cap.on').count()));
+    await p.mouse.click(700, 500); await p.waitForTimeout(600); const kept = await p.locator('.guide-cap.on').count() === 1; await p.click('.btn.stop'); await p.waitForTimeout(400); console.log('a click elsewhere keeps it running:', kept, '| Stop ends it:', !(await p.locator('.guide-cap.on').count()), '| Send is back:', await p.locator('.cp-in .btn.primary').count() === 1);
   }
   console.log('errors:', errs.length ? errs : 'none'); await ctx.close();
 }

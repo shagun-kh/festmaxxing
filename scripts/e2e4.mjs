@@ -16,5 +16,5 @@ await p.waitForTimeout(4000); await p.click('.cp-h .btn:text-is("New chat")'); a
 await p.waitForSelector('.guide-cap.on'); console.log('tour caption:', (await p.textContent('.guide-cap')).slice(0, 50), '| voice button:', await p.textContent('.cp-h .btn.voice-on').catch(() => 'n/a'));
 await p.waitForFunction(() => document.querySelector('.tab.on')?.textContent.startsWith('Campaigns'), null, { timeout: 40000 }); console.log('tour reached:', await p.textContent('.tab.on'));
 await p.screenshot({ path: '/tmp/shots/tour.png' });
-await p.mouse.click(700, 500); await p.waitForTimeout(400); console.log('stopped by click:', await p.locator('.guide-cap.on').count() === 0);
+await p.click('.btn.stop'); await p.waitForTimeout(400); console.log('stopped by the Stop button:', await p.locator('.guide-cap.on').count() === 0);
 console.log(errs.length ? errs : 'no errors'); await b.close();

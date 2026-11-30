@@ -120,6 +120,8 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
   const [items, setItems] = useState(saved.current.items); // UI timeline: {type:'user'|'bot'|'proposal'|'error', ...}
   const [busy, setBusy] = useState(false); const [status, setStatus] = useState(''); const [steps, setSteps] = useState([]); const addStep = (t) => setSteps((p) => (p[p.length - 1] === t ? p : [...p, t])); const [input, setInput] = useState(''); const [left, setLeft] = useState(null); const [voice, setVoiceState] = useState(voiceOn());
   useEffect(() => onVoiceChange(setVoiceState), []);
+  const [guiding, setGuiding] = useState(false);
+  useEffect(() => { const h = (e) => setGuiding(!!e.detail); window.addEventListener('gc-guide', h); return () => window.removeEventListener('gc-guide', h); }, []);
   const acts = useRef({ show: null, ops: [] }); const stopper = useRef(null); const [editFrom, setEditFrom] = useState(null);
   const startTour = () => { if (voiceSupported()) setVoice(true); setTimeout(() => guide(TOUR), 150); };
   useEffect(() => { const h = () => startTour(); window.addEventListener('gc-tour', h); return () => window.removeEventListener('gc-tour', h); }, []);
@@ -276,7 +278,7 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
       {editFrom && <div className="cp-edit"><span>Editing an earlier message. Sending replaces everything after it.</span><button className="btn sm ghost" onClick={() => { setEditFrom(null); setInput(''); }}>Cancel</button></div>}
       <form className="cp-in" onSubmit={(e) => { e.preventDefault(); send(input); }}>
         <textarea value={input} maxLength={MAX_CHARS} placeholder="Ask, or describe what you want done" onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input); } }} aria-label="Message the copilot" />
-        {busy ? <button type="button" className="btn stop" onClick={stop} title="Stop this response">■ Stop</button> : <button className="btn primary" disabled={!input.trim()}>Send</button>}
+        {busy || guiding ? <button type="button" className="btn stop" onClick={stop} title={busy ? 'Stop this response' : 'Stop the voiceover and the cursor'}>■ Stop</button> : <button className="btn primary" disabled={!input.trim()}>Send</button>}
       </form>
     </aside>
   );
