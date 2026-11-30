@@ -301,11 +301,11 @@ To try the app without any key, start it with `MOCK_LLM=1 npm start`. The dashbo
 | Anthropic API, small Claude model with tool calling | The copilot | Paid per use through an API key, with no subscription |
 | Google Gemini API | Fallback model for the copilot | Free tier |
 | Browser speech synthesis | The copilot's voice | Built into the browser, free |
-| Vercel | Hosting and the two serverless functions | **[add your Vercel plan, for example Hobby]** |
+| Vercel | Hosting and the two serverless functions | Hobby plan, free |
 | Upstash Redis | Optional shared storage, not switched on in the live deployment | Not used |
 | Playwright and a pandas script | Browser tests and an independent check of the metrics | Free and open source |
 | PptxGenJS | The deck, exported to PowerPoint and PDF | Free and open source |
-| Claude Code | Pair programmer for the product, the deck and this README | **[add your Claude plan]** |
+| Claude Code | Pair programmer for the product, the deck and this README | Claude Pro plan |
 
 ### What I reused
 
