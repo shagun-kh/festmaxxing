@@ -369,3 +369,8 @@ select.guide-hl, input.guide-hl { background: #fff7c2 !important; }
 .welcome-opts button:hover { outline: 2px solid var(--brand); outline-offset: 2px; }
 .welcome-skip { margin-top: 16px; background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
 @media (max-width: 560px) { .welcome-opts { grid-template-columns: 1fr; } .modal.welcome { padding: 28px 18px 18px; } }
+
+/* Suggested in-scope questions under a redirect. */
+.sugg { display: grid; gap: 6px; margin-top: 10px; }
+.sugg button { text-align: left; background: #fff; border: 1px solid var(--brand); color: var(--brand); padding: 7px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.sugg button:hover:not(:disabled) { background: var(--brand); color: #fff; } .sugg button:disabled { opacity: .5; cursor: default; }

@@ -9,6 +9,8 @@ import { speak, speakable, lines, voiceOn, setVoice, onVoiceChange, voiceSupport
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*(?!\s)([^*]+?)\*(?=[\s).,;:!?]|$)/g, '$1<i>$2</i>').replace(/`([^`]+)`/g, '<code>$1</code>');
 // Small markdown renderer (headings, lists, tables, bold, code). Input is escaped first.
+// An answer may end with suggested questions on lines starting with ">> "; they become buttons.
+export function splitSugg(text) { const sugg = []; const body = String(text || '').split('\n').filter((l) => { const m = l.match(/^\s*(?:>>|&gt;&gt;)\s+(.{3,140})$/); if (m) { sugg.push(m[1].trim()); return false; } return true; }).join('\n').trim(); return { body, sugg: sugg.slice(0, 4) }; }
 export function md(src) {
   const lines = String(src || '').split('\n'); let html = ''; let i = 0;
   while (i < lines.length) {
@@ -177,7 +179,7 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
           addStep('Planning where to point on screen');
           try { const extra = await callChat({ system: systemPrompt(c), messages: [...convo.current, { role: 'user', text: '[App: you answered without showing the evidence on screen. Call show_in_app now with the exact rows, figures or chart points your answer above rests on. Call only that tool and write nothing.]' }], tools: TOOL_DEFS }, null, st); for (const call of extra.toolCalls || []) if (call.name === 'show_in_app') { try { executeTool(call.name, call.args || {}, ctx(proposals)); trace.push({ name: call.name, args: call.args, preview: 'queued' }); } catch { /* the answer stands without it */ } } } catch (e) { if (e.stopped) throw e; }
         }
-        if (!out.toolCalls?.length) { const bid = `b${Date.now().toString(36)}`; const a = acts.current; setItems((p) => [...p, { type: 'bot', bid, text: out.text || '(no answer)', trace, asOf: c.asOf, shown: a.show?.stops || null }, ...proposals]); setTimeout(() => perform(a, bid, out.text), 200); return; }
+        if (!out.toolCalls?.length) { const bid = `b${Date.now().toString(36)}`; const a = acts.current; setItems((p) => [...p, { type: 'bot', bid, text: out.text || '(no answer)', trace, asOf: c.asOf, shown: a.show?.stops || null }, ...proposals]); setTimeout(() => perform(a, bid, splitSugg(out.text).body), 200); return; }
         const results = [];
         for (const call of out.toolCalls) {
           addStep(stepLine(call));
@@ -247,7 +249,7 @@ export default function Copilot({ onClose, goManage, openTask, hidden }) {
           if (it.type === 'user') return <div key={i} className="msg user-w"><div className="msg user">{it.text}</div>{it.ci != null && !busy && <div className="msg-acts"><button className="btn sm ghost" title="Change this message and run it again. Everything after it in the conversation is replaced." onClick={() => { setEditFrom({ i, ci: it.ci }); setInput(it.text); }}>Edit</button></div>}</div>;
           if (it.type === 'note') return <div key={i} className="cp-note">{it.text}</div>;
           if (it.type === 'error') return <div key={i} className="err">{it.text}{it.retry && <> <button className="btn sm" onClick={() => send(it.retry)}>Retry</button></>}{it.draft && openTask && <> <button className="btn sm" onClick={() => openTask(it.draft)}>Create the task by hand{it.draft.owner_name ? ` for ${it.draft.owner_name}` : ''}</button></>}</div>;
-          if (it.type === 'bot') return (<div key={i} className="msg bot"><div dangerouslySetInnerHTML={{ __html: md(it.text) }} />
+          if (it.type === 'bot') return (<div key={i} className="msg bot"><div dangerouslySetInnerHTML={{ __html: md(splitSugg(it.text).body) }} />{splitSugg(it.text).sugg.length > 0 && <div className="sugg">{splitSugg(it.text).sugg.map((q) => <button key={q} disabled={busy} onClick={() => send(q)}>{q}</button>)}</div>}
             {it.trace?.length > 0 && <details className="trace"><summary>Data used: {it.trace.length} lookup{it.trace.length > 1 ? 's' : ''} ({[...new Set(it.trace.map((t) => t.name))].join(', ')})</summary>{it.trace.map((t, j) => <pre key={j}>{t.name}({JSON.stringify(t.args)}){'\n'}→ {t.preview}{t.preview.length >= 1200 ? '…' : ''}</pre>)}</details>}
             {(it.shown?.length > 0 || it.typed || it.typedReverted) && <div className="msg-acts">{it.shown?.length > 0 && <button className="btn sm" onClick={() => guide(it.shown.map((x) => ({ tab: x.tab, section: x.section, row: x.row, value: x.value, say: x.note || undefined })))}>Show me again</button>}{it.typed && <button className="btn sm revert" onClick={() => revertTyped(it)}>Revert typed values</button>}{it.typedReverted && <span className="muted small">↩ Typed values restored</span>}</div>}</div>);
           const p = it.payload;
