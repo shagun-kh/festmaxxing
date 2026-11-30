@@ -1,111 +1,327 @@
-# Growth Command Center (RISA Growth APM assignment, Challenge A: Attendee Growth)
+# FestMaxx: growing a college fest from 2,050 to 3,150 attendees
 
-A working analytics dashboard, campaign and task manager, and an embedded AI analyst for a college festival's attendee-growth campaign. Everything on screen and everything the chatbot says is computed live from the loaded dataset plus saved edits. Nothing is hardcoded, so changing the data changes the answers.
+**RISA Labs Growth APM assignment, Challenge A (attendee growth).**
+**Shagun Chaudhary, IIT Kanpur.**
 
-## What is in the product
+| Deliverable | Where it is |
+|---|---|
+| Working product | [festmaxxing.vercel.app](https://festmaxxing.vercel.app) |
+| Code | This repository |
+| Three-slide plan | `Shagun_Chaudhary_RISA_Growth_Plan.pdf`, submitted with this README |
 
-| Tab | Brief requirement | What it does |
+This README explains how I got to my numbers and how to check them. It covers my research, my assumptions, the detailed calculations, the data sources, the prioritisation framework, the setup instructions, the tools I used and the known limitations. Wherever a figure is my assumption and not a fact from the data, I say so.
+
+---
+
+## 1. The plan in one minute
+
+In 2025 the fest brought 2,050 unique verified attendees on a spend of Rs 2.74 lakh. I am aiming for **3,150 attendees on Rs 3.0 lakh** as the base case, which is 54% more people on almost the same money, and **4,300 attendees on Rs 3.75 lakh** as the stretch case if the venue can hold them.
+
+My reading of the 2025 data is that the fest did not have a reach problem. Ads and creators took 56% of the spend and produced 27% of the campaign attendees, and only 77% of confirmed students actually came. The problem is who we reach and who turns up. So the plan does not buy more reach. It turns last year's crowd into this year's invitations, through friend groups and fest committees, and it protects the show rate in the final weeks.
+
+I chose **Mumbai** as the city, for the reasons in section 2.
+
+---
+
+## 2. Research
+
+### 2.1 Why Mumbai
+
+The dataset has no city or college fields, so the city is my choice. I compared Mumbai with Bengaluru, the other obvious Tier 1 candidate, on the things that decide whether a student physically arrives.
+
+| Factor | Mumbai | Bengaluru | Edge |
+|---|---|---|---|
+| Getting there | The suburban railway carries about 1 crore trips a day. | It is the second most congested city in the world, at 36 minutes 9 seconds per 10 km (TomTom Traffic Index 2025). Mumbai ranks 18th. | Mumbai |
+| Fest culture | Mood Indigo draws more than 1.5 lakh people, and Mithibai Kshitij about 25,000 on day one. | The biggest fests draw roughly 10,000 to 15,000. | Mumbai |
+| Colleges | 850 colleges are affiliated to the University of Mumbai, which had 2,52,923 undergraduate applicants for 2025-26. | Bengaluru Urban has 1,106 colleges (AISHE 2021-22). | Even |
+| Sponsors | About $2.1 billion of startup funding in 2025. | More than $4.6 billion, which matters more for Challenge B. | Bengaluru |
+
+Attendance is decided by the trip and by groups, and Mumbai wins on both. A student in Andheri can reach a fest by local train with friends in under an hour, and the city already has a habit of travelling to other colleges' fests. In December 2025 Mood Indigo stopped outside entry because of crowding, which tells me demand in the city exceeds the supply of large open fests.
+
+### 2.2 Who I am targeting
+
+The persona on my first slide is illustrative: Riya, 19, B.Com, Andheri. She takes the local train, decides with her friend group, and only goes if they go. I ordered the segments by what a seat costs and how reliably each one shows up, using 2025 results.
+
+| Priority | Segment | Size | Cost per seat in 2025 | Why this order |
+|---|---|---|---|---|
+| 1 | Last year's attendees | 2,050 | Rs 69 (referrals) | They already came once, and referred students showed up at 86%. |
+| 2 | Fest committees in about 50 colleges | about 2,000 (my assumption) | Rs 81 (college partnerships) | One yes brings a group, and partner colleges had a 92% show rate. |
+| 3 | Students within one hour by train | 4.5 to 5 lakh (my estimate) | Rs 108 (ambassadors) | It is a big pool, reached through ambassadors and walk-ins. |
+| Last | Ad-only audience | not sized | Rs 274 or more | Paid Social had a 59% show rate and most of the opt-outs. |
+
+Even the stretch target of 4,300 is under 1% of the students I estimate live within an hour of the venue.
+
+### 2.3 Evidence behind each bet
+
+I used published studies to choose the direction of each bet, not to size the effect. The effect sizes in my plan come from the 2025 data.
+
+| Bet | Evidence |
+|---|---|
+| Squad Pass (group invitations) | Duflo and Saez (2003), *Quarterly Journal of Economics*: people whose peers were paid to attend an event attended at roughly double the rate themselves. |
+| Fest-committee partners | Our own data: college partnerships had the highest show rate of any channel in 2025, at 92% of confirmed registrations. |
+| Show-up nudges | Hallsworth et al. (2015), *PLOS ONE*: stating the cost of a missed appointment in the reminder cut no-shows by about 24%. |
+| Ambassadors paid per check-in | Banerjee, Chandrasekhar, Duflo and Jackson (2019), *Review of Economic Studies*: spreaders nominated by their peers beat randomly chosen ones by about 22%. |
+| Ads and creators as a small test | Blake, Nosko and Tadelis (2015), *Econometrica*: the true return on paid ads was a fraction of the reported return once measured with a control. |
+
+---
+
+## 3. Assumptions
+
+These are the things I had to assume because the data cannot tell me. Each one is labelled as an assumption in the deck and in the product.
+
+1. **The four funnel rates hold at their 2025 values.** Reach to interested is 0.52%, interested to registered is 80%, registered to confirmed is 89%, and confirmed to attended is 77%. The plan improves the mix of people entering the funnel, and I did not bank an improvement in the rates.
+2. **125 walk-ins come again.** That is the 2025 number of verified attendees who had no registration.
+3. **One in five of last year's attendees returns through the Squad Pass in the base case** (410 people), and 30% in the stretch case. This is my guess and it is the weakest number in the plan. Without it the base case is about 2,750. The 300-person pilot in the first week of bet 1 exists to test it.
+4. **The venue holds about 3,000 people a day.** Capacity is not in the data. In 2025, 70% of attendees came on day one, so 4,300 attendees implies about 3,010 at once. That is why group passes default to day two in the stretch case.
+5. **The budget is Rs 3.0 lakh in the base case**, equal to the revised 2025 budget, and Rs 3.75 lakh in the stretch case.
+6. **Segment sizes marked as assumptions in section 2.2** are my estimates from public figures: about 2,000 committee members across 50 colleges, and 4.5 to 5 lakh students within one hour by train.
+7. **Inside the product**, a projection made before the event assumes that the trailing 14-day registration pace continues, that the current confirmed share holds, that the show rate is 75% and that there are no walk-ins. The budget planner assumes attendees respond to spend as baseline × (new spend ÷ old spend)^0.7. All of these are editable on the Decide tab.
+
+---
+
+## 4. Detailed calculations
+
+### 4.1 The 2025 baseline
+
+All figures are for external people only, after removing duplicate rows, as of the end of the event.
+
+| Stage | 2025 | Rate from the previous stage |
 |---|---|---|
-| Overview | Measure performance | Funnel, targets vs actuals (with the target plan in force on the date), budget, show rate, cost per attendee, pace and projection, registration status, gate check-ins |
-| Campaigns | Campaign KPIs | Per-campaign spend, conversions, show rate, cost per registration and attendee, opt-outs, scale/fix/stop signal, detail with weekly trend |
-| Diagnose | Diagnose performance | Bottlenecks ranked by people lost versus the portfolio-average conversion, conversion matrix, trends, "what changed" period comparison |
-| Decide | Support decisions | Scale / fix / stop signals with evidence and editable thresholds, budget re-allocation planner |
-| Manage | Manage execution | Tasks (owner, deadline, priority, status), campaign editing, new campaigns, daily result logging, team workload, activity log |
-| Data | Changed data | Browse, edit, add, delete any source record; upload a changed workbook; restore the original at any time |
-| Copilot | AI analyst | Answers from live data through tools, shows which data it read, proposes tasks and campaign changes that are saved only after the user confirms, and says when the data cannot answer |
+| Reached (anonymous impressions) | about 6.7 lakh | |
+| Identified as interested | 3,500 | 0.52% |
+| Registered | 2,800 | 80.0% |
+| Confirmed | 2,500 | 89.3% |
+| Attended, from registrations | 1,925 | 77.0% |
+| Walk-ins | 125 | |
+| **Unique verified attendees** | **2,050** | |
 
-The app opens on **Event eve**, the day before the event, because that is when the tool is used to decide: the projection against the goal, which campaigns are struggling, and how much budget is still unspent. **See final results** switches to the last day of data. The **As of** date control at the top is a time machine: every number is computed as of the end of that day, and later outcomes are hidden (as the dataset's read-me requires). Before the event the app shows projections with labelled assumptions; after it, verified actuals.
+Spend was Rs 2,74,000, which is Rs 142 per campaign attendee (2,74,000 ÷ 1,925). Of the 2,050 attendees, 725 came on both days, and the peak day had 1,430 people.
 
-## Metric definitions (all computed in `src/engine/metrics.js`)
+### 4.2 Where 2025 lost its crowd
 
-- **Deduplication:** rows repeating a stable ID (`activity_id`, `history_id`, `event_id`, ...) count once. In the original data that removes 26 rows (2 daily marketing, 4 registration history, 20 check-ins).
-- **Identified people:** distinct `external` people with `first_seen_at` on or before the date. Internal, staff and test identities are excluded everywhere.
-- **Registrations:** distinct external people with a registration created on or before the date.
-- **Status:** the latest registration-history version per registration on or before the date.
-- **Verified attendee:** a distinct external person with at least one check-in that is both `admitted` and `verified`. Denied, pending and unverified records never count.
-- **Show rate:** verified registered attendees / registrations currently confirmed.
-- **Attribution:** the campaign recorded on the person's registration. Walk-ins are unattributed. This is single-source attribution; it does not prove incrementality.
-- **Cost per attendee:** posted campaign spend (net of credits) / attributed verified attendees.
-- **Signals:** a campaign's cost per attendee relative to the portfolio (scale at 0.8x or lower, fix at 1.2x or higher, stop at 2.0x or higher), plus show rate below 60% or opt-out rate above 8% means fix. All thresholds are editable in the Decide tab and are saved.
+| Leak | Size in 2025 | How I computed it | Score out of 20 | Verdict |
+|---|---|---|---|---|
+| P1: spend went to the students least likely to come | Rs 1.52 lakh for 515 attendees | Paid Social (Rs 93,000 for 340) plus Creator Partners (Rs 59,000 for 175) | 19 | Kept |
+| P2: students confirmed and then did not turn up | 575 people | 2,500 confirmed minus 1,925 attended | 18 | Kept |
+| P3: interested students never registered | 700 people | 3,500 identified minus 2,800 registered | 16 | Kept |
+| Students registered and then cancelled or lapsed | 300 people | 2,800 registered minus 2,500 confirmed | 12 | Folded into P2 |
+| Only 35% of attendees came on both days | 1,325 one-day visitors | 2,050 minus 725 | 10 | Later |
 
-Checked against an independent pandas implementation (`scripts/reference.py`) on the original data and on a deliberately changed copy: 3,625 identified, 2,800 registered, 2,500 confirmed, 2,050 verified attendees (1,925 registered + 125 walk-ins), spend Rs 2,74,000.
+### 4.3 Cost per attendee by channel in 2025
 
-## Nothing is hardcoded
+| Channel | Spend | Attendees | Cost per attendee | Show rate (attended ÷ confirmed) |
+|---|---|---|---|---|
+| Student Referrals | Rs 19,000 | 275 | Rs 69 | 86% |
+| Organic Search | Rs 14,000 | 195 | Rs 72 | 87% |
+| College Partnerships | Rs 31,000 | 385 | Rs 81 | 92% |
+| Community Groups | Rs 16,000 | 165 | Rs 97 | 89% |
+| Campus Ambassadors | Rs 42,000 | 390 | Rs 108 | 81% |
+| Paid Social | Rs 93,000 | 340 | Rs 274 | 59% |
+| Creator Partners | Rs 59,000 | 175 | Rs 337 | 60% |
 
-- No campaign names, IDs, dates, targets or totals appear in the code; the only fixed things are the workbook's column names (its schema). `grep` the `src/` folder to check.
-- Every card has a "How this is calculated" expander with its formula.
-- **Upload new data (.xlsx)** in the top bar (also on the Data tab) replaces the dataset in the browser; every chart, signal and copilot answer recalculates. Sheet names may be the workbook's ("Daily Marketing") or the source names ("campaign_daily"). Extra columns are picked up automatically and become queryable by the copilot; the copilot's list of "what the data cannot answer" is derived from the columns actually present.
-- Verified with three workbooks: the original, one with changed spend, registrations, check-ins, targets and a new campaign, and one with renamed sheets plus an added column.
+### 4.4 The target model
 
-## Assumptions (not in the data, always labelled in the UI)
+The North Star is unique verified attendees, which means students who scan in at the gate, counted once across both days.
 
-- Pre-event projection: trailing 14-day pace continues to the event, current confirmed share holds, show rate 75%, zero walk-ins. All editable.
-- Planner: attendees respond to spend as `baseline x (new spend / old spend)^0.7`. The elasticity and any venue capacity are user inputs, not observations.
+> **Attendees = confirmed registrations × show rate + walk-ins**
 
-## How the copilot stays grounded
+Working backwards from the target gives the confirmed registrations I need:
 
-The browser holds the data and exposes tools to the model (`src/engine/tools.js`): `get_overview`, `get_campaign_performance`, `get_time_series`, `query_data` (filter, group, aggregate any table), `describe_data` (fields, meanings, known gaps), `run_scenario`, `calculate` (exact arithmetic), `get_tasks`, and `propose_task`, `propose_task_update`, `propose_campaign_change`. The model must call tools for every number, so answers follow the current data, edits and uploaded files included. The `propose_*` tools only render a confirmation card; nothing is written until the user clicks Confirm. Each answer has a "Data used" expander showing the exact lookups. The server function (`api/chat.js`) is a thin proxy that keeps the API key secret.
+> **Confirmed needed = (target − walk-ins) ÷ show rate**
 
-## Copilot model and safety checks
+| | Base | Stretch |
+|---|---|---|
+| Target attendees | 3,150 | 4,300 |
+| Minus walk-ins | 125 | 125 |
+| Attendees needed from registrations | 3,025 | 4,175 |
+| Divided by the show rate | 77% | 77% |
+| **Confirmed registrations needed** | **3,929** | **5,422** |
+| Budget | Rs 3.0 lakh | Rs 3.75 lakh |
+| Cost per attendee | Rs 95 | Rs 87 |
+| Growth over 2025 | +54% | +110% |
 
-The copilot runs on the smallest current Claude model (Haiku) with prompt caching. There are no usage quotas. `lib/limits.js` only rejects requests that would fail or misuse the endpoint: questions over 2,000 characters, conversations too long to send, more than 10 data lookups for one question, and tools that are not this app's. Answers are capped at 2,000 tokens.
+The base-case funnel at 2025 conversion rates is therefore 10.5 lakh reached, 5,500 interested, 4,400 registered, 3,929 confirmed, 3,025 attended and 3,150 with walk-ins.
 
-## Run it
+Two sensitivities follow from the same formula. One point of show rate is worth about 39 attendees in the base case (3,929 × 0.01). And because 47% of 2025 registrations arrived in the last four weeks, the plan needs 2,330 of its 4,400 registrations (53%) by four weeks before the event to be on pace.
+
+The product computes the same model live. Its Metric tree on the Overview tab takes a target, a show rate, expected walk-ins and a venue capacity, and returns the confirmed registrations needed. With my inputs it returns 3,929 and 5,422, so the deck and the app agree.
+
+### 4.5 What each bet contributes
+
+Gains are measured against the same channel in 2025.
+
+| Bet | Base gain | Stretch gain | Cost | Team and timing |
+|---|---|---|---|---|
+| 1. Squad Pass | +635 | +1,105 | Rs 50,000 | One owner, from 10 weeks out, after a 300-person pilot |
+| 2. Fest-committee partners | +388 | +615 | Rs 85,000 | Two people, from 12 weeks out, 10 colleges first and then 20 more |
+| 3. Show-up nudges | +108 | +213 | Rs 20,000 | One part-timer for the last 4 weeks, with 10% held out as a control |
+| 4. Ambassadors paid per check-in | +185 | +411 | Rs 55,000 | 25 ambassadors, from 10 weeks out |
+| 5. Ads and creators as a small test | −322 | | Rs 40,000 | Self-serve, from 6 weeks out, cut from Rs 1.52 lakh |
+
+Bets 1 and 2 bring about 92% of the gain. Bet 5 deliberately loses 322 attendees and frees about Rs 1.1 lakh for the cheaper channels. The five bets add up to Rs 2.5 lakh, which leaves Rs 50,000 of the base budget not assigned to a bet. The full bridge from 2,050 to 3,150 is drawn on slide 2.
+
+### 4.6 Experiment sizing
+
+For a test on a rate I use n per group ≈ 16 × p × (1 − p) ÷ δ², which gives 80% power at 5% significance. Detecting a 5-point lift on a 77% show rate needs 16 × 0.77 × 0.23 ÷ 0.05² ≈ 1,130 people per group, which I round to about 1,100 on the deck. The product has the same calculator on its experiment cards.
+
+### 4.7 Metric definitions in the product
+
+Every number in the app is computed in the browser from the loaded workbook (`src/engine/metrics.js`), and every card has a "How this is calculated" line.
+
+- **Deduplication.** Rows that repeat a stable ID count once. In the original data that removes 26 rows: 2 in daily marketing, 4 in registration history and 20 check-ins.
+- **Identified people.** Distinct external people first seen on or before the selected date. Internal, staff and test identities are excluded everywhere.
+- **Status.** The latest registration-history version for each registration on or before the selected date.
+- **Verified attendee.** A distinct external person with at least one check-in that is both admitted and verified.
+- **Show rate.** Verified registered attendees ÷ registrations currently confirmed.
+- **Attribution.** The campaign recorded on the person's registration. Walk-ins are unattributed.
+- **Cost per attendee.** Posted campaign spend, net of credits, ÷ attributed verified attendees. Before the event it becomes cost per expected attendee, using confirmed × the assumed show rate.
+- **Signals.** A campaign is marked Scale at 0.8× the portfolio cost or lower, Fix at 1.2× or higher, and Stop at 2.0× or higher. A show rate under 60% or an opt-out rate over 8% also means Fix. The thresholds are editable.
+
+I checked the engine against an independent pandas script (`scripts/reference.py`) on the original data and on a deliberately changed copy.
+
+---
+
+## 5. Data sources
+
+**Primary data.** The CampusFest 2025 attendee dataset provided with the assignment (`public/attendee-dataset.xlsx`). It is a fictional two-day event on 12 and 13 April 2025, with campaigns, daily marketing activity, people, registrations and their history, check-ins, targets and tasks. Every baseline, threshold and channel result in my plan comes from it.
+
+**Public sources for the city choice.**
+
+- Mumbai Live, for suburban rail ridership and Mithibai Kshitij footfall.
+- Careers360, for the number of colleges affiliated to the University of Mumbai and its applicant numbers.
+- TomTom Traffic Index 2025, as reported by Deccan Herald, for congestion rankings.
+- AISHE 2021-22, as reported by Siasat, for the number of colleges in Bengaluru Urban.
+- Inc42, for 2025 startup funding by city.
+- Wikipedia, for Mood Indigo footfall.
+
+**Academic sources for the bets.** Duflo and Saez (2003); Hallsworth et al. (2015); Banerjee, Chandrasekhar, Duflo and Jackson (2019); Blake, Nosko and Tadelis (2015). Full references are in section 2.3.
+
+---
+
+## 6. Prioritisation framework
+
+I prioritised in two passes, first the problems and then the bets.
+
+**Pass one: which leaks to fix.** I scored each leak from 1 to 5 on four things and added them up out of 20: how many people it lost, whether we can fix it ourselves, how cheap it is to fix, and how early we would see the fix working. The scores are in section 4.2. I kept the top three (P1, P2 and P3) and parked the rest.
+
+**Pass two: which bets to back.** A winning bet had to pass these tests.
+
+| Rule | Test |
+|---|---|
+| Must | It fixes P1, P2 or P3 at under Rs 110 a seat. |
+| Must | It shows a signal within two weeks, so that I can stop it early. |
+| Should | It compounds, meaning each attendee helps bring the next one. |
+| Will not do | A celebrity headliner, which costs more than the whole budget. More email, since openers showed up at 77% against 76% for everyone else. School students. |
+
+I then scored the five surviving bets out of 20. These scores are my judgment.
+
+| Bet | Score | Decision |
+|---|---|---|
+| Squad Pass | 18 | Back hard |
+| Fest-committee partners | 16 | Back hard |
+| Show-up nudges | 15 | Back, because it is cheap |
+| Ambassadors paid per check-in | 12 | Keep, but change the incentive |
+| Ads and creators | 7 | Shrink to a small test |
+
+**Dependencies and constraints.** The nudges go live four weeks out, because they lift bets 1, 2 and 4. Bets 1 and 2 reach the same friend groups, so the first registration link gets the credit. Bet 2 is the slowest, and if fewer than 10 colleges have signed by eight weeks out its money moves to bet 1. The hard limit is the venue.
+
+**How I adapt.** Every bet has one leading metric with a rule to scale and a rule to change or stop.
+
+| Bet and its critical variable | When I read it | Scale if | Change or stop if |
+|---|---|---|---|
+| 1. Share rate | Pilot week | 15% or more share and 1 in 4 invites registers | Under 5% after two tries, then Rs 30,000 moves to bet 2 |
+| 2. Sign-ups per college | 6 weeks out | 15 colleges at 25 sign-ups each | Under 10 colleges signed |
+| 3. Reconfirm rate | 3 days out | 70% or more and 5 points over the control group | Opt-outs over 5%, then one reminder only |
+| 4. Check-ins per ambassador | 6 weeks out | The top quarter reaches 20 or more | Under 5 sign-ups, then the ambassador is released |
+| 5. Cost per confirmed sign-up | After Rs 15,000 | Rs 90 or less against colleges that saw no ads | Over Rs 150, then the money moves to bet 1 |
+
+The guardrails I will not cross are a maximum of Rs 95 per attendee, 3,000 people on the peak day and 5% opt-outs. These thresholds are my first guesses and I would recalibrate them after each pilot.
+
+---
+
+## 7. The product
+
+FestMaxx is the tool I would use to run this plan every Monday. It opens on the day before the 2025 event, because that is when the decisions are made.
+
+| View | What it does |
+|---|---|
+| Brief | Answers three questions from the data: will we hit the goal, what is holding us back, and what do we do next. |
+| Overview | Funnel, targets against actuals, budget, the metric tree and its calculator, and live trackers. |
+| Campaigns | Spend, conversions, show rate, costs, opt-outs and a scale, fix or stop signal for every campaign. |
+| Diagnose | Bottlenecks ranked by people lost, a trend chart with filters, a conversion matrix and a what-changed comparison. |
+| Decide | Signals with their evidence, a budget planner and the editable assumptions. |
+| Manage | Tasks with owners and deadlines, campaigns, experiments, activation briefs, team workload and an activity log. |
+| Data | Browse, edit, add or delete any record, upload a changed workbook, or restore the original. |
+
+**The Agentic Copilot** sits beside every view.
+
+- **It answers only from the loaded data.** The model must call a tool for every number, so its answers follow the current data, including edits and uploaded files. Each answer lists the lookups it used, and it says so when the data cannot answer a question.
+- **It shows its evidence.** An on-screen cursor opens the right view, sets a filter if one is needed, and highlights only the row, figure or chart point the answer rests on, with a subtitle and an optional voice.
+- **It finds causes.** Asked why registrations dipped in early March, it compares every channel with the weeks before and ranks the causes.
+- **It acts, and a person confirms.** It types into forms, adds trackers, and turns a plan in plain words into one brief of budget moves and owner tasks. Nothing is saved until a person presses Confirm, and every change can be reverted.
+
+**Nothing is hardcoded.** No campaign names, dates, targets or totals appear in the code. Uploading a new workbook recalculates every chart, signal and answer. The time slider and the Simulate journey button replay the campaign day by day, and Start from scratch gives a blank event that the copilot helps to build.
+
+---
+
+## 8. Setup instructions
+
+You need Node.js 18 or newer.
 
 ```bash
+git clone https://github.com/shagun-kh/festmaxxing.git
+cd festmaxxing
 npm install
-cp .env.example .env        # add GEMINI_API_KEY (free: https://aistudio.google.com/apikey)
-npm run build && npm start  # http://localhost:3000
+cp .env.example .env        # add ANTHROPIC_API_KEY, or GEMINI_API_KEY as a free alternative
+npm run build
+npm start                   # http://localhost:3000
 ```
 
-### Deploy on Vercel
+To try the app without any key, start it with `MOCK_LLM=1 npm start`. The dashboard works fully and the copilot returns canned replies.
 
-1. Push this folder to a GitHub repository and import it at vercel.com/new (framework preset: Vite).
-2. Add the environment variable `GEMINI_API_KEY` and deploy.
-3. Optional, for edits shared across browsers: Vercel project > Storage > add "Upstash for Redis" and redeploy. Without it, edits and tasks persist in each visitor's browser.
+**Deploying on Vercel.**
 
-## Persistence
+1. Import the repository at vercel.com/new with the Vite preset.
+2. Add the environment variable `ANTHROPIC_API_KEY`, and optionally `GEMINI_API_KEY` as a fallback, then deploy.
+3. Optionally add Upstash for Redis under Storage so that edits are shared across browsers. Without it, edits and tasks are saved in each visitor's own browser.
 
-Tasks, campaign edits, record edits, thresholds and the activity log are saved on every change: to the shared store when configured (Upstash Redis on Vercel, or a JSON file with `npm start`), and always to the browser as well. An uploaded workbook is kept in that browser's IndexedDB. The original dataset ships with the app and can be restored with one click.
+**Checking my numbers.** Run `npm run check` to compare the engine with the reference figures. The browser tests are in `scripts/` and run against a local server, for example `node scripts/e2e13.mjs`.
 
-## Tools used
+---
 
-React 18, Vite 6, Chart.js 4, SheetJS (xlsx parsing in the browser), Google Gemini API (free tier, function calling), Vercel (hosting and serverless function), optional Upstash Redis. Built with Claude Code. No template was used; the code in `src/`, `api/` and `lib/` was written for this assignment and verified with the scripts in `scripts/`.
+## 9. Tools used
 
-## Testing done
+- **Product:** React 18, Vite 6, Chart.js 4 and SheetJS, which parses the workbook in the browser.
+- **Copilot:** the Anthropic API with a small Claude model and tool calling, with the Google Gemini API as a fallback. The browser's built-in speech synthesis provides the voice.
+- **Hosting:** Vercel for the site and the two serverless functions, with optional Upstash Redis for shared state.
+- **Testing:** Playwright for the browser tests and a pandas script as an independent check of the metrics.
+- **Deck:** PptxGenJS, exported to PowerPoint and PDF.
+- **Build:** I built the product and the deck with Claude Code as my pair programmer. I did not use a template. I directed the design, checked the numbers and made the judgment calls, which are marked as mine throughout.
 
-- `scripts/reference.py` vs `scripts/check.mjs`: engine matches an independent pandas calculation on original and modified data.
-- `scripts/tools-test.mjs`: every copilot tool, including a query for a field that does not exist (returns a "data cannot answer" error to the model).
-- `scripts/e2e.mjs`, `scripts/e2e2.mjs`: browser tests of all tabs, chat to task with confirmation, persistence across reload, workbook upload, record edit, daily result logging, restore original.
+---
 
-## Metric tree and experiments
+## 10. Known limitations
 
-- **Metric tree (Overview).** The North Star (unique verified attendees) with the inputs that produce it: people identified, identified to registered, registered to confirmed, show rate and walk-ins, all read from the loaded data. A calculator gives the confirmed registrations needed for a target: (target − expected walk-ins) ÷ show rate, what one point of show rate is worth, and a warning when the implied peak day exceeds the venue capacity you enter (capacity is not in the data).
-- **Experiments (Manage).** One card per test: hypothesis, primary metric, guardrail and limit, sample size per arm, scale and kill thresholds, decision date and status, saved with the rest of the state. The sample-size helper uses n per arm ≈ 16·p(1−p)/δ² (80% power, 5% significance). The copilot can compute the same and an ICE score through `experiment_math`.
+**In the plan.**
 
-## The copilot acts, shows and speaks
+- The data covers one edition of one fictional event, so there is no year-on-year trend, and every rate I carry forward is a single observation.
+- The 20% return rate behind the Squad Pass is a guess. It is the first thing the plan tests, and without it the base case falls to about 2,750.
+- Venue capacity, venue location, ticket price and demographics are not in the data. The 3,000-a-day capacity is an assumption, and the stretch case sits right at it.
+- Attribution is single-source, from the campaign on the registration. It does not prove that a channel caused an attendee, which is why bets 3 and 5 keep control groups.
+- The studies I cite come from other settings. I used them for direction only.
+- Segment sizes for Mumbai are estimates built from public figures, not counts.
 
-- **Executes a strategy.** Describe a plan in plain words and `propose_plan` turns it into one activation brief: campaigns to create or change, budgets, owned and dated tasks, threshold changes. One Confirm saves everything (`executePlan` in `src/store.jsx`); nothing is written before that. Briefs are kept on the Manage tab.
-- **Drives the screen.** `show_in_app` moves an on-screen pointer to a tab, scrolls to the section and highlights the row it is talking about, and can change the as-of date (`src/guide.js`). After a confirmed change the pointer shows where it landed. Any click, key or scroll stops it.
-- **Speaks.** With "Voice on" the copilot reads its answers and narrates what the pointer is doing, using the browser's built-in speech synthesis (no key, no cost; `src/voice.js`). Voice is off by default. "Take the guided tour" walks a new user through every tab with captions and voice.
+**In the product.**
 
-## Security
+- There is no login. Anyone with the link can use the copilot, which suits a demo and would not suit production.
+- Shared storage is not switched on in the live deployment, so tasks and edits are saved per browser.
+- The copilot runs on a small, fast model. It occasionally words a figure differently from the screen. When a number it quotes was computed and is not displayed anywhere, the cursor highlights the row it came from and not the figure.
+- The voice uses the browser's speech engine, so its quality varies by browser.
+- Reach and impressions are anonymous counts and are never treated as people.
+- The `xlsx` package on npm has two published advisories that only matter if a user opens a hostile workbook in their own browser. Uploaded workbooks never leave the browser.
 
-- Response headers (`vercel.json`): a Content-Security-Policy that only allows this site's own scripts and data, plus `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, a strict referrer policy and a locked-down permissions policy. Vercel adds HSTS.
-- The model API key lives only in the server function and is never sent to the browser. No secrets are in the repository or its history.
-- `/api/chat` refuses cross-site requests, malformed conversations, tools that are not this app's and any system prompt other than this app's, so the key cannot be used as a general chatbot. `/api/state` refuses cross-site writes and anything that is not the app's saved-state shape or is over 2 MB.
-- Chatbot output is HTML-escaped before the small markdown renderer runs, so model or data text cannot inject markup.
-- Uploaded workbooks are parsed in the visitor's own browser and never sent to the server; uploads are limited to .xlsx/.xls and 25 MB.
-- Known and accepted: the `xlsx` package on npm has two published advisories (prototype pollution, ReDoS) that only matter when a user opens a hostile workbook in their own browser. The patched build is distributed outside npm. There is no login, so anyone with the link can use the copilot and, when shared storage is on, edit the shared state.
+---
 
-## Design
+## Design note
 
-The interface borrows the visual language of risalabs.ai as a nod to the brief: black, white and one electric blue, square corners, hairline rules, Geist with Geist Mono uppercase labels. It is a student submission and not a RISA product; no RISA logo or assets are used. An earlier pass followed the unslop design guidance by Damir Sokolovsky (CC BY 4.0).
-
-## Known limitations
-
-- One event edition only, so no year-on-year view. No demographics, city, revenue or venue capacity in the data; the copilot says so rather than guessing.
-- Single-source attribution; reach and impressions are anonymous counts and are never treated as people.
-- The shared store uses last-write-wins with a version check; it is not built for many simultaneous editors.
-- The free Gemini tier is rate limited; the server falls back across models and the chat shows a retry button.
-- No login. Anyone with the link can edit, which suits a demo but not production.
+The interface borrows the visual language of risalabs.ai as a nod to the brief: black, white and one electric blue, with square corners. It is a student submission and not a RISA product, and it uses no RISA logo or assets.
